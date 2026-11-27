@@ -41,9 +41,10 @@
     },
     "device_type": {
       "type": "string",
-      "description": "Device type in the home ecosystem.",
+      "description": "Device type in the home ecosystem. Both 'desktop' and 'player' are canonically supported.",
       "enum": [
         "player",
+        "desktop",
         "server",
         "stream",
         "mobile"

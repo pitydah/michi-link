@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://michi.link/schemas/playback-control.schema.json",
   "title": "PlaybackControl",
-  "description": "Playback control command. Official field is 'command'. Field 'action' is legacy/fallback.",
+  "description": "Canonical playback control command contract (R1.5). Official field is 'command'. Legacy 'action' field is forbidden.",
   "type": "object",
   "required": ["command"],
   "additionalProperties": false,
@@ -11,23 +11,51 @@
       "type": "string",
       "description": "Playback control command (official field)",
       "minLength": 1,
-      "enum": ["play", "pause", "toggle", "stop", "next", "previous", "seek", "set_volume", "mute", "unmute", "shuffle", "repeat"]
+      "enum": [
+        "play",
+        "pause",
+        "resume",
+        "toggle",
+        "stop",
+        "next",
+        "previous",
+        "seek",
+        "set_volume",
+        "mute",
+        "unmute",
+        "shuffle",
+        "repeat"
+      ]
+    },
+    "track_id": {
+      "type": "string",
+      "description": "Optional target track ID for the 'play' command.",
+      "minLength": 1
     },
     "position_ms": {
       "type": "integer",
-      "description": "Seek position in milliseconds (for seek command)",
+      "description": "Playback position in milliseconds (canonical field for 'seek', optional starting offset for 'play').",
       "minimum": 0,
       "examples": [90000]
     },
     "volume": {
       "type": "integer",
-      "description": "Volume level 0-100 (for set_volume command)",
+      "description": "Volume level 0-100 (canonical field for 'set_volume').",
       "minimum": 0,
       "maximum": 100,
       "examples": [70]
     },
+    "enabled": {
+      "type": "boolean",
+      "description": "Canonical boolean flag for 'shuffle'."
+    },
+    "mode": {
+      "type": "string",
+      "description": "Canonical mode selector for 'repeat'.",
+      "enum": ["off", "one", "all"]
+    },
     "value": {
-      "description": "Legacy fallback parameter. New implementations MUST use position_ms or volume instead. For set_volume, accepts integer 0-100 or strict unsigned ASCII decimal string '0'-'100'.",
+      "description": "Legacy fallback parameter. New implementations MUST use typed fields (position_ms, volume, enabled, mode). For set_volume, accepts integer 0-100 or strict unsigned ASCII decimal string '0'-'100'.",
       "oneOf": [
         { "type": "integer", "minimum": 0 },
         { "type": "string", "enum": ["off", "one", "all"] },
@@ -44,6 +72,12 @@
         "required": ["command"]
       },
       "then": {
+        "properties": {
+          "track_id": { "not": {} },
+          "position_ms": { "not": {} },
+          "enabled": { "not": {} },
+          "mode": { "not": {} }
+        },
         "anyOf": [
           {
             "required": ["volume"],
@@ -63,6 +97,98 @@
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "properties": { "command": { "const": "seek" } },
+        "required": ["command"]
+      },
+      "then": {
+        "properties": {
+          "track_id": { "not": {} },
+          "volume": { "not": {} },
+          "enabled": { "not": {} },
+          "mode": { "not": {} }
+        },
+        "anyOf": [
+          {
+            "required": ["position_ms"],
+            "properties": {
+              "position_ms": { "type": "integer", "minimum": 0 }
+            }
+          },
+          {
+            "required": ["value"],
+            "properties": {
+              "value": { "type": "integer", "minimum": 0 }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": { "command": { "const": "play" } },
+        "required": ["command"]
+      },
+      "then": {
+        "properties": {
+          "volume": { "not": {} },
+          "enabled": { "not": {} },
+          "mode": { "not": {} },
+          "value": { "not": {} }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "command": { "const": "shuffle" } },
+        "required": ["command"]
+      },
+      "then": {
+        "properties": {
+          "track_id": { "not": {} },
+          "position_ms": { "not": {} },
+          "volume": { "not": {} },
+          "mode": { "not": {} },
+          "value": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "command": { "const": "repeat" } },
+        "required": ["command"]
+      },
+      "then": {
+        "properties": {
+          "track_id": { "not": {} },
+          "position_ms": { "not": {} },
+          "volume": { "not": {} },
+          "enabled": { "not": {} },
+          "value": { "type": "string", "enum": ["off", "one", "all"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "enum": ["pause", "resume", "toggle", "stop", "next", "previous", "mute", "unmute"]
+          }
+        },
+        "required": ["command"]
+      },
+      "then": {
+        "properties": {
+          "track_id": { "not": {} },
+          "position_ms": { "not": {} },
+          "volume": { "not": {} },
+          "enabled": { "not": {} },
+          "mode": { "not": {} },
+          "value": { "type": "null" }
+        }
       }
     }
   ]

@@ -1,10 +1,10 @@
 {
   "version": "1.0.0-alpha.5",
-  "upstream_commit": "fde4ff14706caf16837036c8bb827b5f48312384",
+  "upstream_commit": "7060b6145c2801dd7d8ca9bb9d9b278ce1818333",
   "files": [
     {
       "path": "UPSTREAM_COMMIT",
-      "sha256": "c2d841d50555c0a57f02e3d69ab22df2b0cc1cb02e764fa6f5205cf18ad06e11"
+      "sha256": "7d1615a3636fa27ebffe8827dfa85ea9c516f055b26213915e8fab6dafecb0f8"
     },
     {
       "path": "VERSION",
@@ -76,7 +76,7 @@
     },
     {
       "path": "openapi/michi-link-v1.yaml",
-      "sha256": "e9ef5c27633db5d0358512e6f4f2294da76c6eb4c9ec600e58070924d0562ff8"
+      "sha256": "0f91fd599319efc0323672f9765727639f9d53212ac7e719b9ff1f1034a6d76a"
     },
     {
       "path": "schemas/aircat-enrollment-qr.schema.json",
@@ -152,7 +152,7 @@
     },
     {
       "path": "schemas/error.schema.json",
-      "sha256": "329c86c13b61693c80c22a5fcdf5765a619cc4ca2e358192fd5e82c21461efe6"
+      "sha256": "b6e8fe999b3ba28aee71a54ad1a40b0af5f71bd8ecf35ca45dafa4933238dab0"
     },
     {
       "path": "schemas/event.schema.json",
@@ -176,7 +176,7 @@
     },
     {
       "path": "schemas/home-enrollment-request.schema.json",
-      "sha256": "5c3e885e8ef56b7031004664444d4047391f2029414b82d7a9f68e068d415ca8"
+      "sha256": "7845c15e4bec193d8fa2b8abcd4770cc18eab02d0fab165cd15542a00aa084a5"
     },
     {
       "path": "schemas/home-enrollment-status-response.schema.json",
@@ -212,7 +212,7 @@
     },
     {
       "path": "schemas/michi-membership.schema.json",
-      "sha256": "b0bc3df55f2eeae71bb753b0aa277def947254aa837bbad961cf9ab8b31218a6"
+      "sha256": "51d39feaade32b658d8f7e02bd709d8f2f4ae863cdfa0d7ac0272b567068acc3"
     },
     {
       "path": "schemas/pair-confirm-response.schema.json",
@@ -252,11 +252,11 @@
     },
     {
       "path": "schemas/playback-control.schema.json",
-      "sha256": "4ccf75140a4c572d5baf4fa3ff71b454f312000c7ab513f6bc10902183974cfc"
+      "sha256": "251d8d3c2261a6e0ddff9cced4919510bfc9ac0353037cd626c8815a2210dca9"
     },
     {
       "path": "schemas/playback-state.schema.json",
-      "sha256": "5e446d74cb7c82d79dab2de464bab8a39a4a4f29d9efefabe90a7e929d24a011"
+      "sha256": "a8cccdd5d11b2bd57b90889c268dfabe0cc34d822696985bfe8815415309019e"
     },
     {
       "path": "schemas/playlist.schema.json",
@@ -268,7 +268,7 @@
     },
     {
       "path": "schemas/queue-add-request.schema.json",
-      "sha256": "4e666e7eb2bfaf9663fa9e4363ca0d9387d6fa26cdeea661d6891254e5730fce"
+      "sha256": "95094a2e1121f45bb0e045ed78af2ffcae8c7246dc9d093ac1be8cc617915452"
     },
     {
       "path": "schemas/queue-bulk.schema.json",
@@ -276,7 +276,19 @@
     },
     {
       "path": "schemas/queue-jump-request.schema.json",
-      "sha256": "bfb3a89bde8ad408ba46898d830b2e9ac52b889102e31e3bd2282d746ee1836c"
+      "sha256": "434c195d662c34482f5ffb1899955948ecc30312507ec056a776751fca7947d7"
+    },
+    {
+      "path": "schemas/queue-reorder-request.schema.json",
+      "sha256": "b12c5ea708321dcdb84406e70ef90a8f20d42f89a708fbd28fa52b56f21d5040"
+    },
+    {
+      "path": "schemas/queue-repeat-response.schema.json",
+      "sha256": "81296e3c33ac7540794acd46a6809ad0e66c6ed5f08e78521b68fe9dc106ec79"
+    },
+    {
+      "path": "schemas/queue-shuffle-response.schema.json",
+      "sha256": "d1c3c72f8421fbc638457ccefc837b6b11c0d4ca862795a6e287239761084e20"
     },
     {
       "path": "schemas/queue-transfer-response.schema.json",
@@ -284,11 +296,11 @@
     },
     {
       "path": "schemas/queue-transfer.schema.json",
-      "sha256": "df7fcbcff09bb76de0adcf9c12a269f7bfaf6433c318e85f50e5d34a70e4b57e"
+      "sha256": "e0dfd87c10930c1075270f1cc3e829fbeb8bbd52c5a78dbd5f7129ef8121b3b7"
     },
     {
       "path": "schemas/queue.schema.json",
-      "sha256": "881ca473cfd88a71fb64aa386908defebaa3dbd03cc83ac41f2e077f808b7d50"
+      "sha256": "a4a4b70442b9ee105c7462db7a796f21fcbe052c14898d91de598869c9f3d06a"
     },
     {
       "path": "schemas/receiver-heartbeat-response.schema.json",
@@ -324,7 +336,7 @@
     },
     {
       "path": "schemas/server-info.schema.json",
-      "sha256": "d8c409838d3174f1567678e608eb01658772fcb75166212bbd74f3285f15f1a9"
+      "sha256": "1d0051dbba68edc4cbe56f6302eb6eceec80af47aa119a2d16ed2d473a18f5cc"
     },
     {
       "path": "schemas/sync-delta.schema.json",

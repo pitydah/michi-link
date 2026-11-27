@@ -39,7 +39,7 @@
     },
     "device_type": {
       "type": "string",
-      "enum": ["mobile", "desktop", "server", "stream"]
+      "enum": ["mobile", "desktop", "player", "server", "stream"]
     },
     "requested_roles": {
       "type": "array",

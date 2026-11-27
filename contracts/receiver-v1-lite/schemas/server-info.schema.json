@@ -46,6 +46,14 @@
         "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
       ]
     },
+    "server_boot_id": {
+      "type": "string",
+      "description": "Ephemeral UUID v4 generated fresh on each server process startup. Distinct from persistent michi_id, home_id, administrative server_id, queue_id, queue_version, and playback generation_id. Clients use server_boot_id to detect restarts across volatile queue_version counters. Forbidden for michi-stream-*.",
+      "format": "uuid",
+      "examples": [
+        "9f8e7d6c-5b4a-4321-89ab-cdef01234567"
+      ]
+    },
     "version": {
       "type": "string",
       "description": "Application version (internal, not contract version). Semver (with optional prerelease tag). For receivers this is the firmware version.",
@@ -272,6 +280,9 @@
         "deployment_platform": {
           "not": {}
         },
+        "server_boot_id": {
+          "not": {}
+        },
         "commit": {
           "not": {}
         },
@@ -377,6 +388,9 @@
           "$ref": "#/properties/audio"
         },
         "deployment_platform": {
+          "not": {}
+        },
+        "server_boot_id": {
           "not": {}
         },
         "commit": {

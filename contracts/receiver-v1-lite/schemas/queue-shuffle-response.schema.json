@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/queue-shuffle-response.schema.json",
+  "title": "QueueShuffleResponse",
+  "description": "Canonical response for POST /api/v1/queue/shuffle (ML-004 / MS-004). Emits canonical 'shuffle_enabled' plus legacy compatibility aliases ('enabled', 'shuffle') guaranteed equal.",
+  "type": "object",
+  "required": ["shuffle_enabled"],
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["ok"]
+    },
+    "shuffle_enabled": {
+      "type": "boolean",
+      "description": "Canonical shuffle state field required by OpenAPI."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Legacy compatibility alias; MUST equal shuffle_enabled."
+    },
+    "shuffle": {
+      "type": "boolean",
+      "description": "Legacy compatibility alias; MUST equal shuffle_enabled."
+    },
+    "queue_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}
