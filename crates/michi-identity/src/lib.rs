@@ -78,8 +78,10 @@ pub use types::{
     HomeEnrollmentChallengeRequest, HomeEnrollmentChallengeResponse, HomeEnrollmentPendingEntry,
     HomeEnrollmentRequest, HomeEnrollmentRequestResponse, HomeEnrollmentStatus,
     HomeEnrollmentStatusResponse, IdentityDocument, MichiHomeDto, MichiId, PairConfirmRequest,
-    PairConfirmResponse, PairStartRequest, PairStartResponse, PairingQr, PairingSession, Role,
-    Service, TrustLevel,
+    PairConfirmResponse, PairStartRequest, PairStartResponse, PairingQr, PairingSession,
+    QueueAddPosition, QueueAddRequestDto, QueueAddedItemDto, QueueJumpRequestDto,
+    QueuePreconditionsDto, QueueReorderRequestDto, QueueRepeatResponseDto, QueueShuffleResponseDto,
+    Role, Service, TrustLevel,
 };
 
 /// Initializes the full identity system.

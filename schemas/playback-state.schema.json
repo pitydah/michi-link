@@ -2,24 +2,83 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://michi.link/schemas/playback-state.schema.json",
   "title": "PlaybackState",
-  "description": "Current playback state of a device or session",
+  "description": "Current playback state of a device or session, preserving truthful engine lifecycle, nullability when idle/stopped, and mute/volume restoration state (R1.5).",
   "type": "object",
-  "required": ["state", "device_id", "session_id"],
+  "required": ["state"],
   "additionalProperties": false,
   "properties": {
     "state": {
       "type": "string",
-      "description": "Current playback state",
-      "enum": ["playing", "paused", "stopped"]
+      "description": "Canonical high-level playback state derived truthfully from engine lifecycle.",
+      "enum": ["playing", "paused", "stopped", "preparing", "ended", "error"]
+    },
+    "lifecycle": {
+      "type": "string",
+      "description": "Fine-grained authoritative PlaybackEngine lifecycle state.",
+      "enum": ["idle", "preparing", "buffering", "audio_flowing", "playing", "paused", "stopped", "ended", "failed"]
+    },
+    "playing": {
+      "type": "boolean",
+      "description": "True strictly when audio is actively flowing or playing."
+    },
+    "generation_id": {
+      "type": "integer",
+      "description": "Monotonic playback generation counter incremented on each track/seek start.",
+      "minimum": 0
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Server process runtime generation UUID."
+    },
+    "queue_id": {
+      "type": ["string", "null"],
+      "description": "Authoritative active queue UUID, or null if unavailable."
+    },
+    "queue_version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic queue version within the current server_boot_id."
+    },
+    "current_index": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "0-based active index in queue, or null when no active item exists."
+    },
+    "current_item_id": {
+      "type": ["string", "null"],
+      "description": "Active queue item UUID, or null when no active item exists."
     },
     "track_id": {
-      "type": "string",
-      "description": "Identifier of the currently loaded track",
+      "type": ["string", "null"],
+      "description": "Identifier of the currently loaded track, or null when idle/stopped with no active track.",
       "examples": ["track_9a8b7c6d"]
     },
     "track": {
-      "description": "Full track object of the currently loaded track",
-      "$ref": "track.schema.json"
+      "description": "Legacy full track object of the currently loaded track.",
+      "oneOf": [
+        { "$ref": "track.schema.json" },
+        { "type": "null" }
+      ]
+    },
+    "current_track": {
+      "description": "Current track summary object, or null when no active track exists.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "title"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "title": { "type": "string" },
+            "artist": { "type": ["string", "null"] },
+            "album": { "type": ["string", "null"] },
+            "duration_ms": { "type": ["integer", "null"], "minimum": 0 },
+            "format": { "type": ["string", "null"] }
+          },
+          "additionalProperties": true
+        },
+        { "type": "null" }
+      ]
     },
     "position_ms": {
       "type": "integer",
@@ -28,17 +87,27 @@
       "examples": [120000]
     },
     "duration_ms": {
-      "type": "integer",
-      "description": "Duration of the current track in milliseconds",
+      "type": ["integer", "null"],
+      "description": "Duration of the current track in milliseconds, or null when unknown/no track.",
       "minimum": 0,
       "examples": [354000]
     },
     "volume": {
       "type": "integer",
-      "description": "Volume level (0 = mute, 100 = maximum)",
+      "description": "Current volume level (0 = mute, 100 = maximum)",
       "minimum": 0,
       "maximum": 100,
       "examples": [75]
+    },
+    "muted": {
+      "type": "boolean",
+      "description": "True when output is explicitly muted."
+    },
+    "previous_volume": {
+      "type": ["integer", "null"],
+      "description": "Last non-zero volume preserved for deterministic unmute restoration.",
+      "minimum": 1,
+      "maximum": 100
     },
     "shuffle": {
       "type": "boolean",
@@ -59,6 +128,27 @@
       "description": "Unique session identifier for this playback session",
       "minLength": 1,
       "examples": ["session_x1y2z3"]
-    }
+    },
+    "output": {
+      "description": "Active playback output description or null if none selected.",
+      "oneOf": [
+        { "type": "object" },
+        { "type": "string" },
+        { "type": "null" }
+      ]
+    },
+    "sinks": {
+      "type": "array",
+      "description": "Active output sink snapshots."
+    },
+    "track_bytes_decoded": { "type": "integer", "minimum": 0 },
+    "track_pcm_timeline_bytes": { "type": "integer", "minimum": 0 },
+    "network_bytes_sent_total": { "type": "integer", "minimum": 0 },
+    "bytes_decoded": { "type": "integer", "minimum": 0 },
+    "bytes_delivered": { "type": "integer", "minimum": 0 },
+    "output_health": { "type": "string" },
+    "last_error": { "type": ["string", "null"] },
+    "restored": { "type": "boolean" },
+    "updated_at": { "type": "string", "format": "date-time" }
   }
 }

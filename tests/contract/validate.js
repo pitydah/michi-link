@@ -733,6 +733,135 @@ function main() {
     check("home-device-roster.schema.json compiled", false, null);
   }
 
+  // --- R1.5 contract closure checks (ML-002, ML-003, ML-004, R15-02..R15-11) ---
+  const validateMembership = V("michi-membership");
+  const membershipExample = loadJSON(path.join(EXAMPLES_DIR, "michi-membership.json"));
+  check(
+    "positive: michi-membership accepts device_type='desktop' (ML-002)",
+    validateMembership({ ...membershipExample, device_type: "desktop", roles: ["desktop_player"] }),
+    validateMembership
+  );
+  rejects("negative: michi-membership rejects unknown device_type='toaster'", "michi-membership", {
+    ...membershipExample,
+    device_type: "toaster",
+  });
+
+  const r15Vectors = loadJSON(path.join(ROOT, "tests/vectors/interop/r15-queue-playback-vectors.json"));
+  check(
+    "positive: queue-jump-request accepts canonical queue_item_id + preconditions",
+    V("queue-jump-request")(r15Vectors.queue_jump_requests.canonical_by_item_id),
+    V("queue-jump-request")
+  );
+  check(
+    "positive: queue-jump-request accepts legacy index",
+    V("queue-jump-request")(r15Vectors.queue_jump_requests.legacy_by_index),
+    V("queue-jump-request")
+  );
+  rejects("negative: queue-jump-request rejects body with neither queue_item_id nor index", "queue-jump-request", {
+    queue_id: "11111111-1111-4111-8111-111111111111",
+  });
+
+  check(
+    "positive: queue-add-request accepts atomic position='next' with duplicates and preconditions",
+    V("queue-add-request")(r15Vectors.queue_add_requests.atomic_next),
+    V("queue-add-request")
+  );
+  check(
+    "positive: queue-add-request accepts relative after_item_id",
+    V("queue-add-request")(r15Vectors.queue_add_requests.atomic_after_item_id),
+    V("queue-add-request")
+  );
+  rejects("negative: queue-add-request rejects position='end' combined with after_item_id", "queue-add-request", {
+    track_ids: ["44444444-4444-4444-8444-444444444444"],
+    position: "end",
+    after_item_id: "22222222-2222-4222-8222-222222222222",
+  });
+  check(
+    "positive: queue-reorder-request accepts canonical item_ids + preconditions",
+    V("queue-reorder-request")(r15Vectors.queue_reorder_request),
+    V("queue-reorder-request")
+  );
+  check(
+    "positive: queue-repeat-response validates canonical repeat_mode + aliases",
+    V("queue-repeat-response")(r15Vectors.queue_repeat_response),
+    V("queue-repeat-response")
+  );
+  rejects("negative: queue-repeat-response rejects missing repeat_mode", "queue-repeat-response", {
+    status: "ok",
+    mode: "one",
+    repeat: "one",
+  });
+  check(
+    "positive: queue-shuffle-response validates canonical shuffle_enabled + aliases",
+    V("queue-shuffle-response")(r15Vectors.queue_shuffle_response),
+    V("queue-shuffle-response")
+  );
+  rejects("negative: queue-shuffle-response rejects missing shuffle_enabled", "queue-shuffle-response", {
+    status: "ok",
+    enabled: true,
+    shuffle: true,
+  });
+
+  check(
+    "positive: playback-control accepts resume command (R15-07)",
+    validatePlaybackCtrl(r15Vectors.playback_controls.resume),
+    validatePlaybackCtrl
+  );
+  check(
+    "positive: playback-control accepts play with track_id (R15-07)",
+    validatePlaybackCtrl(r15Vectors.playback_controls.play_track),
+    validatePlaybackCtrl
+  );
+  check(
+    "positive: playback-control accepts canonical shuffle enabled",
+    validatePlaybackCtrl(r15Vectors.playback_controls.shuffle_canonical),
+    validatePlaybackCtrl
+  );
+  check(
+    "positive: playback-control accepts canonical repeat mode",
+    validatePlaybackCtrl(r15Vectors.playback_controls.repeat_canonical),
+    validatePlaybackCtrl
+  );
+  rejects("negative: playback-control rejects resume with volume", "playback-control", {
+    command: "resume",
+    volume: 50,
+  });
+  rejects("negative: playback-control rejects play with volume", "playback-control", {
+    command: "play",
+    volume: 50,
+  });
+  rejects("negative: playback-control rejects set_volume with track_id", "playback-control", {
+    command: "set_volume",
+    volume: 50,
+    track_id: "44444444-4444-4444-8444-444444444444",
+  });
+  check(
+    "positive: error accepts QUEUE_VERSION_CONFLICT and SERVER_BOOT_MISMATCH",
+    V("error")(r15Vectors.precondition_conflicts.version_conflict) &&
+      V("error")(r15Vectors.precondition_conflicts.boot_mismatch),
+    V("error")
+  );
+  check(
+    "positive: playback-state accepts stopped lifecycle with nullable track_id/current_track/duration_ms",
+    V("playback-state")({
+      state: "stopped",
+      lifecycle: "stopped",
+      playing: false,
+      track_id: null,
+      current_track: null,
+      duration_ms: null,
+      current_index: null,
+      current_item_id: null,
+      position_ms: 0,
+      volume: 0,
+      muted: true,
+      previous_volume: 65,
+      server_boot_id: "33333333-3333-4333-8333-333333333333",
+      generation_id: 4,
+    }),
+    V("playback-state")
+  );
+
   const total = passed + failed;
   console.log(`\n${total} checks: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

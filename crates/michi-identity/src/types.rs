@@ -496,25 +496,174 @@ pub struct DeviceAuthSessionResponse {
     pub server_signature: String,
 }
 
-/// Roster entry of a device in a Michi Home.
+/// Roster entry of a device in a Michi Home, matching `schemas/home-device-roster.schema.json`.
+/// Strictly separates cryptographic identity (`device_michi_id`) from optional administrative
+/// `receiver_id`, membership state, authentication state, bounded live presence, and revocation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HomeDeviceRosterEntry {
     pub device_michi_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receiver_id: Option<String>,
     pub device_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub device_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
     pub roles: Vec<Role>,
-    pub membership: DeviceMembershipDto,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub membership: Option<DeviceMembershipDto>,
+    pub membership_status: String,
+    pub authenticated: bool,
+    pub revoked: bool,
+    pub online: bool,
+    pub presence_state: String,
     pub status: String,
-    pub last_seen_at: String,
+    #[serde(default)]
+    pub last_seen_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outbox_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_revocation_ack: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_revocation_error: Option<String>,
 }
 
-/// Canonical Home Device Roster DTO.
+impl HomeDeviceRosterEntry {
+    /// Verifies canonical Home roster invariants from `home-device-roster.schema.json`:
+    /// - `revoked => !online && !authenticated && membership_status == "revoked" && presence_state == "revoked" && status == "revoked"`
+    /// - `online => !revoked && presence_state == "online" && status == "online"`
+    pub fn invariants_hold(&self) -> bool {
+        if self.revoked {
+            !self.online
+                && !self.authenticated
+                && self.membership_status == "revoked"
+                && self.presence_state == "revoked"
+                && self.status == "revoked"
+        } else if self.online {
+            self.presence_state == "online" && self.status == "online"
+        } else {
+            true
+        }
+    }
+}
+
+/// Canonical Home Device Roster DTO matching `schemas/home-device-roster.schema.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HomeDeviceRosterDto {
     pub version: u32,
     pub home_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presence_ttl_seconds: Option<u64>,
     pub devices: Vec<HomeDeviceRosterEntry>,
     pub updated_at: String,
+}
+
+/// Canonical optimistic concurrency preconditions for state-sensitive queue mutations (R1.5).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueuePreconditionsDto {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_queue_version: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<Uuid>,
+}
+
+/// Canonical insertion mode for `POST /api/v1/queue/items` (R1.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QueueAddPosition {
+    Next,
+    End,
+}
+
+/// Canonical request body for `POST /api/v1/queue/items` (R1.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueAddRequestDto {
+    pub track_ids: Vec<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<QueueAddPosition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_item_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_queue_version: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<Uuid>,
+}
+
+/// Newly created queue item instance returned by `POST /api/v1/queue/items` (R1.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueueAddedItemDto {
+    pub id: Uuid,
+    pub track_id: Uuid,
+    pub position: usize,
+}
+
+/// Canonical request body for `POST /api/v1/queue/jump` (R1.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueJumpRequestDto {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_item_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_queue_version: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<Uuid>,
+}
+
+/// Canonical request body for `PUT /api/v1/queue/reorder` (R1.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueReorderRequestDto {
+    pub item_ids: Vec<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_queue_version: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<Uuid>,
+}
+
+/// Canonical response for `POST /api/v1/queue/repeat` (ML-004 / MS-004).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueueRepeatResponseDto {
+    pub status: String,
+    pub repeat_mode: String,
+    pub mode: String,
+    pub repeat: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_version: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<Uuid>,
+}
+
+/// Canonical response for `POST /api/v1/queue/shuffle` (ML-004 / MS-004).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueueShuffleResponseDto {
+    pub status: String,
+    pub shuffle_enabled: bool,
+    pub enabled: bool,
+    pub shuffle: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_version: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<Uuid>,
 }
 
 /// Canonical Home Device Revocation DTO.
@@ -824,5 +973,83 @@ mod tests {
         let json = r#"{"deviceName":"x","device_type":"mobile","roles":["mobile_player"],"auth_strategy":"ED25519_CHALLENGE","michi_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","public_key":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","challenge_nonce":"CCCCCCCCCCCCCCCCCCCCCC","challenge_signature":"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"}"#;
         let res: Result<PairStartRequest, _> = serde_json::from_str(json);
         assert!(res.is_err(), "camelCase deviceName must be rejected");
+    }
+
+    #[test]
+    fn test_home_device_roster_dto_matches_canonical_example_and_invariants() {
+        let fixture = include_str!("../../../examples/home-device-roster.json");
+        let roster: HomeDeviceRosterDto = serde_json::from_str(fixture)
+            .expect("canonical home-device-roster.json must deserialize");
+        assert_eq!(roster.version, 1);
+        assert_eq!(roster.total, Some(2));
+        assert_eq!(roster.presence_ttl_seconds, Some(180));
+        assert_eq!(roster.devices.len(), 2);
+
+        let stream = &roster.devices[0];
+        assert_eq!(stream.receiver_id.as_deref(), Some("receiver-salon-01"));
+        assert!(stream.online);
+        assert!(stream.authenticated);
+        assert!(!stream.revoked);
+        assert_eq!(stream.membership_status, "enrolled");
+        assert_eq!(stream.presence_state, "online");
+        assert!(stream.invariants_hold());
+
+        let mobile = &roster.devices[1];
+        assert_eq!(mobile.receiver_id, None);
+        assert!(!mobile.online);
+        assert!(!mobile.authenticated);
+        assert!(!mobile.revoked);
+        assert_eq!(mobile.membership_status, "enrolled");
+        assert_eq!(mobile.presence_state, "offline");
+        assert!(mobile.invariants_hold());
+
+        // Negative invariant checks
+        let mut bad_revoked = mobile.clone();
+        bad_revoked.revoked = true;
+        bad_revoked.online = true;
+        bad_revoked.membership_status = "revoked".into();
+        bad_revoked.presence_state = "revoked".into();
+        bad_revoked.status = "revoked".into();
+        assert!(!bad_revoked.invariants_hold());
+
+        let mut bad_revoked_auth = mobile.clone();
+        bad_revoked_auth.revoked = true;
+        bad_revoked_auth.authenticated = true;
+        bad_revoked_auth.membership_status = "revoked".into();
+        bad_revoked_auth.presence_state = "revoked".into();
+        bad_revoked_auth.status = "revoked".into();
+        assert!(!bad_revoked_auth.invariants_hold());
+    }
+
+    #[test]
+    fn test_queue_r15_dtos_roundtrip_and_strictness() {
+        let qid = Uuid::new_v4();
+        let item_id = Uuid::new_v4();
+        let boot_id = Uuid::new_v4();
+        let jump = QueueJumpRequestDto {
+            queue_id: Some(qid),
+            queue_item_id: Some(item_id),
+            index: None,
+            position_ms: Some(1500),
+            expected_queue_version: Some(42),
+            server_boot_id: Some(boot_id),
+        };
+        let encoded = serde_json::to_string(&jump).unwrap();
+        let decoded: QueueJumpRequestDto = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, jump);
+
+        let add = QueueAddRequestDto {
+            track_ids: vec![Uuid::new_v4()],
+            position: Some(QueueAddPosition::Next),
+            after_item_id: None,
+            name: None,
+            queue_id: Some(qid),
+            expected_queue_version: Some(42),
+            server_boot_id: Some(boot_id),
+        };
+        let encoded_add = serde_json::to_string(&add).unwrap();
+        assert!(encoded_add.contains("\"position\":\"next\""));
+        let decoded_add: QueueAddRequestDto = serde_json::from_str(&encoded_add).unwrap();
+        assert_eq!(decoded_add, add);
     }
 }

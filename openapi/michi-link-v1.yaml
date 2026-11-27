@@ -2256,7 +2256,7 @@ paths:
       tags:
         - Queue
       summary: Toggle shuffle
-      description: Toggles shuffle mode for the queue. When enabled, tracks play in random order.
+      description: Toggles shuffle mode for the queue. When enabled, tracks play in random order. Emits canonical shuffle_enabled and legacy aliases (enabled, shuffle) with identical values.
       operationId: toggleShuffle
       requestBody:
         required: true
@@ -2278,8 +2278,21 @@ paths:
               schema:
                 type: object
                 properties:
+                  status:
+                    type: string
+                    enum: [ok]
                   shuffle_enabled:
                     type: boolean
+                  enabled:
+                    type: boolean
+                  shuffle:
+                    type: boolean
+                  queue_version:
+                    type: integer
+                    minimum: 0
+                  server_boot_id:
+                    type: string
+                    format: uuid
                 required:
                   - shuffle_enabled
         "401":
@@ -2292,7 +2305,7 @@ paths:
       tags:
         - Queue
       summary: Set repeat mode
-      description: Changes the repeat mode for the queue (off, repeat one, or repeat all).
+      description: Changes the repeat mode for the queue (off, repeat one, or repeat all). Emits canonical repeat_mode and legacy aliases (mode, repeat) with identical values.
       operationId: setRepeatMode
       requestBody:
         required: true
@@ -2318,6 +2331,9 @@ paths:
               schema:
                 type: object
                 properties:
+                  status:
+                    type: string
+                    enum: [ok]
                   repeat_mode:
                     type: string
                     enum:
@@ -2325,6 +2341,18 @@ paths:
                       - one
                       - all
                     description: The updated repeat mode. "off" replaces the legacy boolean false value.
+                  mode:
+                    type: string
+                    enum: [off, one, all]
+                  repeat:
+                    type: string
+                    enum: [off, one, all]
+                  queue_version:
+                    type: integer
+                    minimum: 0
+                  server_boot_id:
+                    type: string
+                    format: uuid
                 required:
                   - repeat_mode
         "400":
@@ -4717,7 +4745,7 @@ components:
           pattern: "^[A-Za-z0-9_-]{43}$"
         device_type:
           type: string
-          enum: [player, server, stream, mobile]
+          enum: [player, desktop, server, stream, mobile]
         roles:
           type: array
           items:
@@ -5939,10 +5967,30 @@ components:
     PlaybackControlRequest:
       type: object
       required: [command]
+      additionalProperties: false
       properties:
         command:
           type: string
-          enum: [play, pause, toggle, stop, next, previous, seek, set_volume, mute, unmute, shuffle, repeat]
+          enum: [play, pause, resume, toggle, stop, next, previous, seek, set_volume, mute, unmute, shuffle, repeat]
+        track_id:
+          type: string
+          description: Optional target track ID for the play command
+        position_ms:
+          type: integer
+          minimum: 0
+          description: Canonical seek position in milliseconds (or optional starting offset for play)
+        volume:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Canonical volume level 0-100 for set_volume
+        enabled:
+          type: boolean
+          description: Canonical boolean flag for shuffle
+        mode:
+          type: string
+          enum: [off, one, all]
+          description: Canonical mode for repeat
         value:
           anyOf:
             - type: integer
@@ -5951,7 +5999,7 @@ components:
             - type: object
               nullable: true
               description: Null value (clears the parameter)
-          description: Parameter value for seek (ms), volume (0-100), shuffle (bool), repeat (off/one/all)
+          description: Legacy fallback parameter value for seek (ms), volume (0-100), shuffle (bool), repeat (off/one/all)
 
     # --------------------------------------------------------------------------
     # PLAYBACK SESSION REQUEST
@@ -6071,22 +6119,39 @@ components:
     # --------------------------------------------------------------------------
     QueueAddRequest:
       type: object
+      additionalProperties: false
       properties:
         track_ids:
           type: array
+          minItems: 1
+          maxItems: 100
           items:
             type: string
-            format: uuid
-          description: Track IDs to add to the queue
+            minLength: 1
+          description: Ordered track IDs to insert into the queue (duplicates preserved intentionally)
         position:
+          type: string
+          enum: [next, end]
+          description: "Insertion mode: 'next' (immediately after authoritative active item) or 'end' (append)"
+        after_item_id:
+          type: string
+          format: uuid
+          description: Optional queue item UUID after which to insert atomically (mutually exclusive with position='end')
+        name:
+          type: string
+          description: Optional legacy queue label
+        queue_id:
+          type: string
+          format: uuid
+          description: Optional queue identity precondition
+        expected_queue_version:
           type: integer
-          description: 0-based position to insert the tracks at. Use -1 or omit to add to the end.
-          minimum: -1
-          default: -1
-        play_next:
-          type: boolean
-          description: If true, insert after the currently playing track
-          default: false
+          minimum: 0
+          description: Optional optimistic concurrency precondition
+        server_boot_id:
+          type: string
+          format: uuid
+          description: Optional process generation precondition
       required:
         - track_ids
 
@@ -6095,33 +6160,61 @@ components:
     # --------------------------------------------------------------------------
     QueueJumpRequest:
       type: object
+      additionalProperties: false
+      anyOf:
+        - required: [queue_item_id]
+        - required: [index]
       properties:
-        item_id:
+        queue_id:
           type: string
           format: uuid
-          description: The queue item ID to jump to
-      required:
-        - item_id
+          description: Optional queue identity precondition
+        queue_item_id:
+          type: string
+          format: uuid
+          description: Canonical UUID of the exact queue item instance to jump to
+        index:
+          type: integer
+          minimum: 0
+          description: Legacy 0-based index selector (if combined with queue_item_id, both MUST match the same slot)
+        position_ms:
+          type: integer
+          minimum: 0
+          description: Optional playback offset within the target track in milliseconds
+        expected_queue_version:
+          type: integer
+          minimum: 0
+          description: Optional optimistic concurrency precondition
+        server_boot_id:
+          type: string
+          format: uuid
+          description: Optional process generation precondition
 
     # --------------------------------------------------------------------------
     # QUEUE REORDER REQUEST
     # --------------------------------------------------------------------------
     QueueReorderRequest:
       type: object
+      additionalProperties: false
       properties:
         item_ids:
           type: array
           items:
             type: string
             format: uuid
-          description: Queue item IDs to move, in the order they should appear
-        insert_before:
+          description: Complete ordered list of queue item UUIDs in the target order
+        queue_id:
           type: string
           format: uuid
-          nullable: true
-          description: |
-            Queue item ID before which the items should be inserted.
-            Use null to move to the end.
+          description: Optional target queue UUID precondition
+        expected_queue_version:
+          type: integer
+          minimum: 0
+          description: Optional optimistic concurrency precondition
+        server_boot_id:
+          type: string
+          format: uuid
+          description: Optional process generation precondition
       required:
         - item_ids
 

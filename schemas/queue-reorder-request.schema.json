@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/queue-reorder-request.schema.json",
+  "title": "QueueReorderRequest",
+  "description": "Authoritative full-order permutation of queue item IDs with optional R1.5 optimistic concurrency preconditions.",
+  "type": "object",
+  "required": ["item_ids"],
+  "additionalProperties": false,
+  "properties": {
+    "item_ids": {
+      "type": "array",
+      "description": "Complete ordered list of queue item UUIDs currently in the queue (no omissions, no duplicates).",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true
+    },
+    "queue_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional target queue UUID precondition."
+    },
+    "expected_queue_version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optional optimistic concurrency precondition. Rejects with 409 QUEUE_VERSION_CONFLICT if stale."
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional server runtime generation precondition. Rejects with 409 SERVER_BOOT_MISMATCH if restarted."
+    }
+  }
+}

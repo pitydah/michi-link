@@ -2,31 +2,100 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://michi.link/schemas/queue.schema.json",
   "title": "Queue",
-  "description": "Current playback queue with track listing and state",
+  "description": "Current playback queue snapshot with instance-level item identity, monotonic queue_version, process generation server_boot_id, and degraded state transparency (R1.5).",
   "type": "object",
   "required": ["items", "current_index"],
   "additionalProperties": false,
   "properties": {
+    "queue_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Authoritative active queue UUID."
+    },
+    "queue_version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic queue mutation counter within the current server_boot_id."
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Ephemeral UUID v4 runtime process generation of the server."
+    },
+    "queue_degraded": {
+      "type": "boolean",
+      "description": "True when SQLite and PlaybackEngine diverged and require explicit /api/v1/queue/reconcile."
+    },
+    "queue_degraded_reason": {
+      "type": ["string", "null"],
+      "description": "Diagnostic reason when queue_degraded is true, otherwise null."
+    },
+    "items_count": {
+      "type": "integer",
+      "minimum": 0
+    },
     "items": {
       "type": "array",
-      "description": "Ordered list of tracks in the queue",
+      "description": "Ordered list of queue item instances (canonical {id, track_id, position}) or legacy Track objects.",
       "items": {
-        "$ref": "track.schema.json"
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "track_id", "position"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "track_id": { "type": "string", "minLength": 1 },
+              "position": { "type": "integer", "minimum": 0 }
+            }
+          },
+          { "$ref": "track.schema.json" }
+        ]
       }
     },
     "current_index": {
-      "type": "integer",
-      "description": "Index of the currently playing track in the items array, -1 if nothing selected",
+      "type": ["integer", "null"],
+      "description": "0-based index of the currently active queue item, or null / -1 if nothing selected.",
       "minimum": -1,
       "examples": [0]
     },
+    "current_item_id": {
+      "type": ["string", "null"],
+      "description": "UUID of the exact currently active queue item instance, or null if none."
+    },
+    "current_track_id": {
+      "type": ["string", "null"],
+      "description": "UUID of the currently active track, or null if none."
+    },
+    "position_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "playing": {
+      "type": "boolean"
+    },
+    "volume": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
     "shuffle": {
       "type": "boolean",
-      "description": "Whether shuffle mode is enabled"
+      "description": "Whether shuffle mode is enabled (legacy alias for shuffle_enabled)."
+    },
+    "shuffle_enabled": {
+      "type": "boolean",
+      "description": "Canonical boolean indicating whether shuffle mode is enabled."
     },
     "repeat": {
       "type": "string",
-      "description": "Current repeat mode",
+      "description": "Current repeat mode (legacy alias for repeat_mode).",
+      "enum": ["off", "one", "all"],
+      "default": "off"
+    },
+    "repeat_mode": {
+      "type": "string",
+      "description": "Canonical current repeat mode.",
       "enum": ["off", "one", "all"],
       "default": "off"
     }

@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/queue-repeat-response.schema.json",
+  "title": "QueueRepeatResponse",
+  "description": "Canonical response for POST /api/v1/queue/repeat (ML-004 / MS-004). Emits canonical 'repeat_mode' plus legacy compatibility aliases ('mode', 'repeat') guaranteed equal.",
+  "type": "object",
+  "required": ["repeat_mode"],
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["ok"]
+    },
+    "repeat_mode": {
+      "type": "string",
+      "enum": ["off", "one", "all"],
+      "description": "Canonical repeat mode field required by OpenAPI."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["off", "one", "all"],
+      "description": "Legacy compatibility alias; MUST equal repeat_mode."
+    },
+    "repeat": {
+      "type": "string",
+      "enum": ["off", "one", "all"],
+      "description": "Legacy compatibility alias; MUST equal repeat_mode."
+    },
+    "queue_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}
