@@ -1,10 +1,10 @@
 {
   "version": "1.0.0-alpha.5",
-  "upstream_commit": "8e30ddfe80f7794309f72d6c7d66066b755d54c5",
+  "upstream_commit": "3aed80f3e4fead5ba2caf3abb5e0828acc29bf62",
   "files": [
     {
       "path": "UPSTREAM_COMMIT",
-      "sha256": "3edd44640c83c3ea71f1de8608283db946ec9badd90087670ca33ca35c20f6b3"
+      "sha256": "dfb47026fbfb2f3c75ed763712a5e1f0c11d179fafec16c79192382bf86bec21"
     },
     {
       "path": "VERSION",
@@ -117,6 +117,10 @@
     {
       "path": "schemas/audio-chain.schema.json",
       "sha256": "f87808e5a4e8d145237bbfb8a7ccb838b08f04b9d8fe3e954bd91aa65219f969"
+    },
+    {
+      "path": "schemas/client-presence.schema.json",
+      "sha256": "01d532655f410395bbe82a83ed3936eb2d2ea56f58c6f0224b371c22d57ba809"
     },
     {
       "path": "schemas/continue-on-server.schema.json",
