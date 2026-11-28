@@ -40,7 +40,7 @@ Every 30 seconds each device broadcasts a JSON announce over UDP to `224.0.0.167
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `device_id` | string | **Stable** device identifier, persisted across restarts. Never regenerated per announce. |
+| `device_id` | string | **Stable** device identifier, persisted across restarts. Never regenerated per announce. On `michi-micro-server`, `device_id` equals the persistent 43-char `michi_id` (clients MUST deduplicate peers by `michi_id` when present, never assuming `device_id` is a random UUID). |
 | `name` | string | Human-readable device name |
 | `service` | string | Canonical service identifier (see enum below) |
 | `roles` | string[] | Roles this device can fulfill (see enum below) |
@@ -191,24 +191,32 @@ Trust levels: `Verified(michi_id)` — valid signature and coherent identity; `U
 Devices also advertise via multicast DNS using the service type:
 
 ```
-_michi-link._tcp.local
+_michi-link._tcp.local.
 ```
 
-### Minimal TXT Records
+### Canonical TXT Records (R1.6 — Normative Schema `schemas/mdns-txt-record.schema.json`)
 
-The TXT records are a **minimum set** for coarse filtering; capabilities must NOT be expanded in TXT records:
+For full `v1` servers (`michi-micro-server`) and general `v1` peers, the authoritative secret-free TXT schema is defined by **`schemas/mdns-txt-record.schema.json`** and **[`docs/UNIVERSAL_DISCOVERY_CONTRACT.md`](UNIVERSAL_DISCOVERY_CONTRACT.md)** (enforced in Rust by `michi_identity::MdnsTxtRecord`):
 
-| Key | Example Value |
-|-----|---------------|
-| `device_id` | `stable-device-01` |
-| `service` | `michi-music-player` |
-| `api_version` | `v1` |
-| `roles` | `desktop_player,library_master,sync_host` |
-| `auth_strategy` | `SERVER_CODE` |
+| Key | Required (`v1` Server) | Example Value | Security / Trust Semantics |
+|-----|------------------------|---------------|----------------------------|
+| `identity_scheme` | Yes | `ed25519-blake3-v1` | Normative identity derivation scheme |
+| `michi_id` | Yes | `NKN0pxzkWmTO9G3q4UWDq0oXVPjjU5tE80bIE4RIUcM` | 43-char Base64URL `BLAKE3(public_key)` — canonical dedup key |
+| `public_key` | Yes | `oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA` | **Unsigned provisional hint**; clients MUST check `BLAKE3(public_key) == michi_id` and confirm via `GET /api/v1/server/info` |
+| `api_version` | Yes | `v1` | Wire API version |
+| `service` | Yes | `michi-micro-server` | Canonical service enum |
+| `version` | Yes | `1.0.0-rc.4` | Software version |
+| `device_type` | Optional | `server` | Coarse device classification |
+| `roles` | Optional | `music_server,library_host,playback_host` | Comma-separated canonical roles |
+| `michi_home_id` | Optional | `SniHfEoJJvxdXLKCu0XBHISJsgL-GJD6DGWT5hkrn3U` | Provisional Home hint (NEVER authorizes Home/AirCat) |
+| `server_boot_id` | Optional | `9f8e7d6c-5b4a-4321-89ab-cdef01234567` | Ephemeral boot UUID v4 (distinct from `server_id` and `michi_id`) |
+| `tls_ready` | Optional | `true` \| `false` | Whether HTTPS/TLS listener is ready |
+| `tls_port` | Optional | `9443` | Present only when `tls_ready=true`; HTTP port comes from mDNS SRV record |
+| `capabilities` | Optional | `library,playback,queue` | Bounded summary hint only; authoritative flags live in `GET /api/v1/server/info` |
 
-For stream receivers the mandatory TXT set is `device_id`, `service`, `api_version`, `roles`, `michi_id`: `michi_id` replaces `auth_strategy`, and `roles` is serialized as `audio_receiver` (plain string, not JSON). The retired `_michi-receiver._tcp` service type must be removed from implementations once the canonical receiver discovery test passes.
+**Provisionality & Zero-Secrets Rule:** mDNS TXT records are **unsigned** and **strictly provisional** — they NEVER authorize Home, AirCat, or remote control, and MUST NEVER contain `token`, `session_token`, `claim_token`, `password`, `secret`, `private_key`, or `pin`.
 
-Capabilities are **only** advertised through `GET /api/v1/server/info` (`features` object), never through TXT records. Signed identity material is only carried by UDP announces, not by mDNS TXT records.
+For stream receivers (`v1-lite`, frozen), the mandatory TXT set remains `device_id`, `service`, `api_version`, `roles`, `michi_id` (`roles=audio_receiver`, plain string, not JSON). The retired `_michi-receiver._tcp` service type must not be used.
 
 ## server/info
 
