@@ -62,6 +62,45 @@ pub const TIMESTAMP_WINDOW_MS: i64 = 90_000;
 pub const MDNS_SERVICE: &str = "_michi-link._tcp.local";
 /// Canonical fully-qualified mDNS service type (with trailing dot for DNS-SD APIs).
 pub const MDNS_SERVICE_FQDN: &str = "_michi-link._tcp.local.";
+/// Maximum permitted size for an optional R1.7 Whisker fast-discovery probe datagram.
+pub const MAX_DISCOVERY_PROBE_BYTES: usize = 256;
+/// Minimum global cooldown between probe-triggered multicast announces (anti-amplification).
+pub const DISCOVERY_PROBE_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Optional bounded UDP multicast probe (`schemas/discovery-probe.schema.json`) that asks
+/// ready Michi peers to emit their standard signed multicast Announce promptly.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WhiskerDiscoveryProbe {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub api_version: String,
+    pub nonce: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_filter: Option<Service>,
+}
+
+impl WhiskerDiscoveryProbe {
+    /// Parses and validates a bounded Whisker discovery probe datagram (`<= 256 bytes`).
+    pub fn parse_and_validate(bytes: &[u8]) -> Option<Self> {
+        if bytes.is_empty() || bytes.len() > MAX_DISCOVERY_PROBE_BYTES {
+            return None;
+        }
+        let probe: Self = serde_json::from_slice(bytes).ok()?;
+        if probe.kind != "discover" || probe.api_version != "v1" {
+            return None;
+        }
+        if !(16..=64).contains(&probe.nonce.len())
+            || !probe
+                .nonce
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return None;
+        }
+        Some(probe)
+    }
+}
 
 /// Allowed keys in normative `_michi-link._tcp.local.` DNS-SD TXT records.
 /// Any key outside this allowlist (especially secrets such as tokens, passwords,

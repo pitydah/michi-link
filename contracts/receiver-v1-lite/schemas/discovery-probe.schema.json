@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/discovery-probe.schema.json",
+  "title": "Whisker Discovery Probe (R1.7 Optional Fast Discovery)",
+  "description": "Optional bounded UDP multicast probe sent to 224.0.0.167:53318 to request an immediate signed multicast Announce from ready Michi peers. Anti-amplification: responders MUST only trigger a standard link-local multicast Announce (never unicast reflection) and enforce a global cooldown (>= 5s) plus per-source rate limiting.",
+  "type": "object",
+  "required": ["type", "api_version", "nonce"],
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "discover"
+    },
+    "api_version": {
+      "const": "v1"
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "service_filter": {
+      "type": "string",
+      "enum": [
+        "michi-micro-server",
+        "michi-music-player",
+        "michi-mobile",
+        "michi-stream-standard",
+        "michi-stream-hifi"
+      ]
+    }
+  }
+}

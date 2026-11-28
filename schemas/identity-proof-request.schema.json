@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/identity-proof-request.schema.json",
+  "title": "Endpoint Identity Proof Request (R1.7)",
+  "description": "Public, unauthenticated, rate-limited challenge request allowing a client (e.g. after unsigned mDNS resolution or manual IP entry) to verify live Ed25519 private-key possession of a Michi endpoint without enrollment or Home trust.",
+  "type": "object",
+  "required": ["client_nonce"],
+  "additionalProperties": false,
+  "properties": {
+    "client_nonce": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Fresh client-generated URL-safe nonce (at least 128 bits of entropy encoded as >= 22 base64url chars)."
+    }
+  }
+}

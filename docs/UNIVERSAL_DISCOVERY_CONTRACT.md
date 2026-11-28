@@ -96,3 +96,29 @@ Every component observing peers MUST keep these dimensions orthogonal (never col
 5. `authenticated` — active non-expired Home session or live verified receiver handshake.
 6. `receiver_available` — peer exposes `audio_receiver` role and is qualified/online.
 7. `controller_available` — peer exposes `remote_controller` / `mobile_player` / `desktop_player` role and is online.
+
+
+## 8. R1.7 Additive Extensions: Fast Discovery Probe & Endpoint Identity Proof-of-Possession
+
+### 8.1 Bounded Whisker Fast Discovery Probe (`schemas/discovery-probe.schema.json`)
+
+To eliminate waiting up to 30 seconds when a client opens discovery after server startup on networks where mDNS is filtered, clients MAY send a bounded UDP probe (`<= 256 bytes`) to `224.0.0.167:53318`:
+
+```json
+{"type":"discover","api_version":"v1","nonce":"probe_nonce_0123456789ab"}
+```
+
+**Mandatory Anti-Amplification Rules:**
+- Responders MUST NEVER transmit unicast UDP replies to the datagram's source IP.
+- Responders MAY only trigger their standard link-local signed multicast `Announce` on `224.0.0.167:53318` (TTL 2).
+- Responders MUST enforce a global cooldown of at least **5 seconds** between probe-triggered multicast announces (plus per-source rate limiting) and silently discard malformed or oversized (`> 256 bytes`) datagrams.
+
+### 8.2 Public Endpoint Identity Proof-of-Possession (`POST /api/v1/identity/prove`)
+
+Because mDNS TXT records and `GET /api/v1/server/info` are unsigned, coherence (`BLAKE3(public_key) == michi_id`) alone does NOT prove private-key possession. Servers advertising `features.endpoint_identity_proof_v1: true` expose a public, rate-limited (`<= 10 req/min/IP`) endpoint (`schemas/identity-proof-request.schema.json`, `schemas/identity-proof-response.schema.json`) returning an Ed25519 signature over:
+
+```text
+"michi-link-endpoint-proof-v1" || michi_id || server_boot_id || client_nonce || issued_at_ms
+```
+
+Proves live endpoint private-key possession ONLY; grants **ZERO** Home trust, membership, or permissions.

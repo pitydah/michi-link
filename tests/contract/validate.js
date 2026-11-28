@@ -894,6 +894,41 @@ function main() {
     tls_ready: false,
   });
 
+  // --- R1.7 Closure Contracts (discovery-probe & endpoint identity proof-of-possession) ---
+  const r17Vectors = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, "tests", "vectors", "interop", "r17-closure-vectors.json"),
+      "utf8"
+    )
+  );
+  for (const item of r17Vectors.valid_discovery_probes) {
+    check(
+      `positive: discovery-probe accepts ${item.label}`,
+      V("discovery-probe")(item.payload),
+      V("discovery-probe")
+    );
+  }
+  for (const item of r17Vectors.invalid_discovery_probes) {
+    rejects(`negative: discovery-probe rejects ${item.label}`, "discovery-probe", item.payload);
+  }
+  check(
+    "positive: identity-proof-request accepts canonical R1.7 request",
+    V("identity-proof-request")(r17Vectors.endpoint_identity_proof_golden.request),
+    V("identity-proof-request")
+  );
+  check(
+    "positive: identity-proof-response accepts canonical R1.7 signed proof",
+    V("identity-proof-response")(r17Vectors.endpoint_identity_proof_golden.response),
+    V("identity-proof-response")
+  );
+  for (const item of r17Vectors.invalid_endpoint_identity_proof_requests) {
+    rejects(
+      `negative: identity-proof-request rejects ${item.label}`,
+      "identity-proof-request",
+      item.payload
+    );
+  }
+
   const total = passed + failed;
   console.log(`\n${total} checks: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

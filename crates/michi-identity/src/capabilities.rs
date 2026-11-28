@@ -44,6 +44,9 @@ pub const CAP_AIRCAT_MANIFEST_V1: &str = "aircat_manifest_v1";
 pub const CAP_AIRCAT_AUTHORIZE_V1: &str = "aircat_authorize_v1";
 pub const CAP_AIRCAT_ORIGINAL_DOWNLOAD_V1: &str = "aircat_original_download_v1";
 
+/// Optional additive R1.7 public endpoint identity proof-of-possession (`POST /api/v1/identity/prove`).
+pub const CAP_ENDPOINT_IDENTITY_PROOF_V1: &str = "endpoint_identity_proof_v1";
+
 /// Normative list of all five AirCat original-file capability flags.
 pub const AIRCAT_REQUIRED_CAPABILITIES: &[&str] = &[
     CAP_AIRCAT_ORIGINAL_V1,

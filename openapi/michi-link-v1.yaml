@@ -96,6 +96,133 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /discovery/status:
+    get:
+      tags:
+        - Server
+      summary: Get discovery publisher diagnostics (R1.6)
+      description: |
+        Public, unauthenticated, secret-free telemetry for Whisker UDP multicast, mDNS / DNS-SD,
+        selected/excluded network interfaces, Docker bridge isolation detection, and operator warnings.
+      operationId: getDiscoveryStatus
+      security: []
+      responses:
+        "200":
+          description: Discovery diagnostics retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ready
+                  - http_port
+                  - tls_ready
+                  - bridge_isolation_detected
+                  - whisker
+                  - mdns
+                  - interfaces
+                  - advertised_addresses
+                  - warnings
+                properties:
+                  ready:
+                    type: boolean
+                  http_port:
+                    type: integer
+                  tls_port:
+                    type: integer
+                    nullable: true
+                  tls_ready:
+                    type: boolean
+                  deployment_platform:
+                    type: string
+                  bridge_isolation_detected:
+                    type: boolean
+                  whisker:
+                    type: object
+                  mdns:
+                    type: object
+                  interfaces:
+                    type: array
+                    items:
+                      type: object
+                  advertised_addresses:
+                    type: array
+                    items:
+                      type: string
+                  warnings:
+                    type: array
+                    items:
+                      type: string
+
+  /identity/prove:
+    post:
+      tags:
+        - Server
+      summary: Prove endpoint Ed25519 private-key possession (R1.7)
+      description: |
+        Public, unauthenticated, strictly rate-limited proof-of-possession endpoint allowing
+        clients (e.g. after unsigned mDNS resolution or manual IP entry) to cryptographically
+        verify that an HTTP/HTTPS endpoint holds the private key matching `michi_id`.
+        Grants ZERO Home trust, membership, or permissions.
+      operationId: proveEndpointIdentity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - client_nonce
+              additionalProperties: false
+              properties:
+                client_nonce:
+                  type: string
+                  minLength: 22
+                  maxLength: 64
+                  pattern: "^[A-Za-z0-9_-]+$"
+      responses:
+        "200":
+          description: Signed endpoint identity proof
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - identity_scheme
+                  - proof_domain
+                  - michi_id
+                  - public_key
+                  - server_boot_id
+                  - client_nonce
+                  - issued_at_ms
+                  - signature
+                properties:
+                  identity_scheme:
+                    type: string
+                    enum: ["ed25519-blake3-v1"]
+                  proof_domain:
+                    type: string
+                    enum: ["michi-link-endpoint-proof-v1"]
+                  michi_id:
+                    type: string
+                  public_key:
+                    type: string
+                  server_boot_id:
+                    type: string
+                    format: uuid
+                  client_nonce:
+                    type: string
+                  issued_at_ms:
+                    type: integer
+                    format: int64
+                  signature:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /status:
     get:
       tags:

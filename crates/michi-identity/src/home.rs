@@ -28,6 +28,10 @@ pub const MEMBERSHIP_DOMAIN_V1: &[u8] = b"michi-link-membership-v1";
 pub const REVOCATION_DOMAIN_V1: &[u8] = b"michi-link-revocation-v1";
 /// Domain separation prefix for Home enrollment Ed25519 proof-of-possession.
 pub const HOME_ENROLLMENT_POP_DOMAIN_V1: &[u8] = b"michi-link-home-enrollment-pop-v1";
+/// Domain separation prefix for public endpoint identity proof-of-possession (R1.7).
+/// Proves live Ed25519 private-key possession of an HTTP/HTTPS endpoint without granting
+/// Home trust, membership, or any permissions.
+pub const ENDPOINT_PROOF_DOMAIN_V1: &[u8] = b"michi-link-endpoint-proof-v1";
 
 #[derive(Debug, Error)]
 pub enum HomeAuthError {
@@ -588,9 +592,175 @@ pub fn verify_home_enrollment_pop(
     Ok(vk.verify(&payload, &sig).is_ok())
 }
 
+/// Request DTO for `POST /api/v1/identity/prove` (R1.7 public endpoint identity PoP).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EndpointIdentityProofRequest {
+    pub client_nonce: String,
+}
+
+/// Response DTO for `POST /api/v1/identity/prove` (R1.7 public endpoint identity PoP).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct EndpointIdentityProofResponse {
+    pub identity_scheme: String,
+    pub proof_domain: String,
+    pub michi_id: String,
+    pub public_key: String,
+    pub server_boot_id: String,
+    pub client_nonce: String,
+    pub issued_at_ms: i64,
+    pub signature: String,
+}
+
+/// Validates a client nonce for `POST /api/v1/identity/prove`:
+/// 22..=64 URL-safe ASCII characters (`[A-Za-z0-9_-]`).
+pub fn is_valid_endpoint_proof_nonce(nonce: &str) -> bool {
+    (22..=64).contains(&nonce.len())
+        && nonce
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Builds canonical signing bytes for R1.7 public endpoint identity proof-of-possession:
+/// `"michi-link-endpoint-proof-v1" || server_michi_id || server_boot_id || client_nonce || issued_at_ms`
+pub fn endpoint_identity_proof_payload(
+    server_michi_id: &str,
+    server_boot_id: &str,
+    client_nonce: &str,
+    issued_at_ms: i64,
+) -> Vec<u8> {
+    let ts_str = issued_at_ms.to_string();
+    let mut payload = Vec::with_capacity(
+        ENDPOINT_PROOF_DOMAIN_V1.len()
+            + server_michi_id.len()
+            + server_boot_id.len()
+            + client_nonce.len()
+            + ts_str.len(),
+    );
+    payload.extend_from_slice(ENDPOINT_PROOF_DOMAIN_V1);
+    payload.extend_from_slice(server_michi_id.as_bytes());
+    payload.extend_from_slice(server_boot_id.as_bytes());
+    payload.extend_from_slice(client_nonce.as_bytes());
+    payload.extend_from_slice(ts_str.as_bytes());
+    payload
+}
+
+/// Signs an R1.7 endpoint identity proof-of-possession using the server's Ed25519 signing key.
+pub fn sign_endpoint_identity_proof(
+    server_signing_key: &SigningKey,
+    server_michi_id: &str,
+    server_boot_id: &str,
+    client_nonce: &str,
+    issued_at_ms: i64,
+) -> String {
+    let payload = endpoint_identity_proof_payload(
+        server_michi_id,
+        server_boot_id,
+        client_nonce,
+        issued_at_ms,
+    );
+    encode_base64url(&server_signing_key.sign(&payload).to_bytes())
+}
+
+/// Verifies an R1.7 `EndpointIdentityProofResponse`:
+/// 1. Checks `identity_scheme == "ed25519-blake3-v1"` and `proof_domain == "michi-link-endpoint-proof-v1"`.
+/// 2. Verifies `client_nonce == expected_nonce` and valid nonce grammar.
+/// 3. Verifies `BLAKE3(public_key) == michi_id` (and matches `expected_michi_id` if provided).
+/// 4. Verifies Ed25519 signature over `endpoint_identity_proof_payload`.
+pub fn verify_endpoint_identity_proof(
+    proof: &EndpointIdentityProofResponse,
+    expected_nonce: &str,
+    expected_michi_id: Option<&str>,
+) -> Result<bool, HomeAuthError> {
+    if proof.identity_scheme != crate::capabilities::IDENTITY_SCHEME_V1
+        || proof.proof_domain != std::str::from_utf8(ENDPOINT_PROOF_DOMAIN_V1).unwrap_or_default()
+        || proof.client_nonce != expected_nonce
+        || !is_valid_endpoint_proof_nonce(&proof.client_nonce)
+        || proof.issued_at_ms <= 0
+    {
+        return Ok(false);
+    }
+
+    let derived = IdentityManager::derive_michi_id(&proof.public_key)
+        .map_err(|_| HomeAuthError::InvalidPublicKey)?;
+    if derived.to_base64url() != proof.michi_id {
+        return Err(HomeAuthError::IdentityMismatch);
+    }
+    if let Some(expected_mid) = expected_michi_id {
+        if proof.michi_id != expected_mid {
+            return Err(HomeAuthError::IdentityMismatch);
+        }
+    }
+
+    let pk_bytes =
+        decode_base64url_strict(&proof.public_key).map_err(|_| HomeAuthError::InvalidPublicKey)?;
+    let pk_arr: [u8; 32] = pk_bytes
+        .try_into()
+        .map_err(|_| HomeAuthError::InvalidPublicKey)?;
+    let vk = VerifyingKey::from_bytes(&pk_arr).map_err(|_| HomeAuthError::InvalidPublicKey)?;
+
+    let sig_bytes = decode_base64url_strict(&proof.signature)
+        .map_err(|_| HomeAuthError::InvalidSignatureEncoding)?;
+    let sig_arr: [u8; 64] = sig_bytes
+        .try_into()
+        .map_err(|_| HomeAuthError::InvalidSignatureEncoding)?;
+    let sig = ed25519_dalek::Signature::from_bytes(&sig_arr);
+
+    let payload = endpoint_identity_proof_payload(
+        &proof.michi_id,
+        &proof.server_boot_id,
+        &proof.client_nonce,
+        proof.issued_at_ms,
+    );
+    Ok(vk.verify(&payload, &sig).is_ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_endpoint_identity_proof_roundtrip_and_tamper_rejection() {
+        let server_sk = SigningKey::from_bytes(&[0x33u8; 32]);
+        let server_vk = server_sk.verifying_key();
+        let server_pk = encode_base64url(&server_vk.to_bytes());
+        let server_mid = MichiId::from_public_key(&server_vk).to_base64url();
+        let boot_id = "11111111-2222-4333-8444-555555555555";
+        let nonce = "r17-endpoint-proof-nonce-0001";
+        let issued_at_ms = 1_785_974_884_586i64;
+
+        let sig =
+            sign_endpoint_identity_proof(&server_sk, &server_mid, boot_id, nonce, issued_at_ms);
+        let proof = EndpointIdentityProofResponse {
+            identity_scheme: crate::capabilities::IDENTITY_SCHEME_V1.to_string(),
+            proof_domain: "michi-link-endpoint-proof-v1".to_string(),
+            michi_id: server_mid.clone(),
+            public_key: server_pk,
+            server_boot_id: boot_id.to_string(),
+            client_nonce: nonce.to_string(),
+            issued_at_ms,
+            signature: sig,
+        };
+
+        assert!(verify_endpoint_identity_proof(&proof, nonce, Some(&server_mid)).unwrap());
+        assert!(!verify_endpoint_identity_proof(
+            &proof,
+            "wrong-client-nonce-000001",
+            Some(&server_mid)
+        )
+        .unwrap());
+
+        let mut tampered_boot = proof.clone();
+        tampered_boot.server_boot_id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee".to_string();
+        assert!(!verify_endpoint_identity_proof(&tampered_boot, nonce, Some(&server_mid)).unwrap());
+
+        let mut wrong_mid = proof.clone();
+        wrong_mid.michi_id = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string();
+        assert!(matches!(
+            verify_endpoint_identity_proof(&wrong_mid, nonce, None),
+            Err(HomeAuthError::IdentityMismatch)
+        ));
+    }
 
     #[test]
     fn test_membership_issue_and_verify_roundtrip() {

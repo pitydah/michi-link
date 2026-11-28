@@ -76,7 +76,7 @@
     },
     {
       "path": "openapi/michi-link-v1.yaml",
-      "sha256": "bc534053860c3e2aa33b00888872859a3b2ee856694a89db98ff5ac976f2f311"
+      "sha256": "815df0c4f4785e6e1fb01bf134694e86769b1e56824c6a4e26b5b5a0ae688bcf"
     },
     {
       "path": "schemas/aircat-enrollment-qr.schema.json",
@@ -151,6 +151,10 @@
       "sha256": "a8a8e1af10f371ef51873e200d9768d061559416b10267a13d21c977bc56a12e"
     },
     {
+      "path": "schemas/discovery-probe.schema.json",
+      "sha256": "f3f01684c1723261e68c48a7157dddbe9a84ea6975cc15d862316b6ed3e5f093"
+    },
+    {
       "path": "schemas/e2e-report.schema.json",
       "sha256": "0381a24364763d8276a84f25ef66683a536d204e85609d1639b4f52855be4433"
     },
@@ -185,6 +189,14 @@
     {
       "path": "schemas/home-enrollment-status-response.schema.json",
       "sha256": "3e30c2e3020dad9e74cb7d092b2528b7b7fa7deccc1536d2550db1f0548cbfcb"
+    },
+    {
+      "path": "schemas/identity-proof-request.schema.json",
+      "sha256": "6d0ed8049fed440e4eecac39cd0e4a50bc593af8972276d7b956de8d2af45a2b"
+    },
+    {
+      "path": "schemas/identity-proof-response.schema.json",
+      "sha256": "d4b8fc5461419528ac79d861649cc9242166bbbac777af14d31456fa9083f53f"
     },
     {
       "path": "schemas/import-commit-result.schema.json",

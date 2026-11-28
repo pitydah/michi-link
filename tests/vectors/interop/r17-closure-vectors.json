@@ -1,0 +1,74 @@
+{
+  "schema": "michi.interop.r17_closure_vectors.v1",
+  "description": "Deterministic golden vectors for KILLCRITIC R1.7 additive contracts: optional Whisker fast-discovery probe (anti-amplification) and public endpoint identity proof-of-possession (michi-link-endpoint-proof-v1).",
+  "valid_discovery_probes": [
+    {
+      "label": "minimal_discover_probe",
+      "payload": {
+        "type": "discover",
+        "api_version": "v1",
+        "nonce": "probe_nonce_0123456789ab"
+      }
+    },
+    {
+      "label": "filtered_micro_server_probe",
+      "payload": {
+        "type": "discover",
+        "api_version": "v1",
+        "nonce": "probe_nonce_abcdef0123456789",
+        "service_filter": "michi-micro-server"
+      }
+    }
+  ],
+  "invalid_discovery_probes": [
+    {
+      "label": "short_nonce",
+      "payload": {
+        "type": "discover",
+        "api_version": "v1",
+        "nonce": "short"
+      }
+    },
+    {
+      "label": "unknown_field_rejected",
+      "payload": {
+        "type": "discover",
+        "api_version": "v1",
+        "nonce": "probe_nonce_0123456789ab",
+        "reply_to": "192.168.1.99:9999"
+      }
+    }
+  ],
+  "endpoint_identity_proof_golden": {
+    "server_seed_hex": "3333333333333333333333333333333333333333333333333333333333333333",
+    "transcript_formula": "\"michi-link-endpoint-proof-v1\" || michi_id || server_boot_id || client_nonce || issued_at_ms",
+    "request": {
+      "client_nonce": "r17-endpoint-proof-nonce-0001"
+    },
+    "response": {
+      "identity_scheme": "ed25519-blake3-v1",
+      "proof_domain": "michi-link-endpoint-proof-v1",
+      "michi_id": "rz2gnw8LRcZPMln7OHAknoEL5Dg8TFyJ7utfFKJyPlE",
+      "public_key": "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4",
+      "server_boot_id": "11111111-2222-4333-8444-555555555555",
+      "client_nonce": "r17-endpoint-proof-nonce-0001",
+      "issued_at_ms": 1785974884586,
+      "signature": "eGhwRrmHYVXkSGlQifkEbpYRJAYjUM9ucvpZiQOsObDgvYjm0iG-o1mA5XcREKR4MxEZ3HPeTKlK0bDkPJXPBg"
+    }
+  },
+  "invalid_endpoint_identity_proof_requests": [
+    {
+      "label": "too_short_nonce",
+      "payload": {
+        "client_nonce": "short-nonce"
+      }
+    },
+    {
+      "label": "extra_field_forbidden",
+      "payload": {
+        "client_nonce": "r17-endpoint-proof-nonce-0001",
+        "grant_admin": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/identity-proof-response.schema.json",
+  "title": "Endpoint Identity Proof Response (R1.7)",
+  "description": "Cryptographic proof that the responding HTTP/HTTPS endpoint possesses the Ed25519 private key matching michi_id. Transcript: 'michi-link-endpoint-proof-v1' || michi_id || server_boot_id || client_nonce || issued_at_ms. Proves endpoint identity possession ONLY; grants ZERO Home trust, membership, or permissions.",
+  "type": "object",
+  "required": [
+    "identity_scheme",
+    "proof_domain",
+    "michi_id",
+    "public_key",
+    "server_boot_id",
+    "client_nonce",
+    "issued_at_ms",
+    "signature"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "identity_scheme": {
+      "const": "ed25519-blake3-v1"
+    },
+    "proof_domain": {
+      "const": "michi-link-endpoint-proof-v1"
+    },
+    "michi_id": {
+      "type": "string",
+      "minLength": 43,
+      "maxLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "public_key": {
+      "type": "string",
+      "minLength": 43,
+      "maxLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "client_nonce": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "issued_at_ms": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 86,
+      "maxLength": 86,
+      "pattern": "^[A-Za-z0-9_-]{86}$"
+    }
+  }
+}

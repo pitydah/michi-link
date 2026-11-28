@@ -51,23 +51,26 @@ pub use capabilities::{
     is_aircat_original_v1_ready, CanonicalServerCapabilities, RuntimeCapabilityState,
     AIRCAT_REQUIRED_CAPABILITIES, CANONICAL_SERVER_CAPABILITIES, CAP_AIRCAT_AUTHORIZE_V1,
     CAP_AIRCAT_MANIFEST_V1, CAP_AIRCAT_ORIGINAL_DOWNLOAD_V1, CAP_AIRCAT_ORIGINAL_V1, CAP_ARTWORK,
-    CAP_DOWNLOAD, CAP_EVENTS, CAP_HOME_TLS_SPKI_PINNED, CAP_LIBRARY, CAP_MULTIROOM, CAP_PLAYBACK,
-    CAP_PLAYLISTS, CAP_QUEUE, CAP_RECEIVERS, CAP_SEARCH, CAP_STREAMING, CAP_SYNC,
-    CAP_SYNC_MANIFEST, IDENTITY_SCHEME_V1,
+    CAP_DOWNLOAD, CAP_ENDPOINT_IDENTITY_PROOF_V1, CAP_EVENTS, CAP_HOME_TLS_SPKI_PINNED,
+    CAP_LIBRARY, CAP_MULTIROOM, CAP_PLAYBACK, CAP_PLAYLISTS, CAP_QUEUE, CAP_RECEIVERS, CAP_SEARCH,
+    CAP_STREAMING, CAP_SYNC, CAP_SYNC_MANIFEST, IDENTITY_SCHEME_V1,
 };
 
 pub use discovery::{
-    DiscoveryEngine, MdnsTxtRecord, ALLOWED_MDNS_TXT_KEYS, MDNS_SERVICE, MDNS_SERVICE_FQDN,
+    DiscoveryEngine, MdnsTxtRecord, WhiskerDiscoveryProbe, ALLOWED_MDNS_TXT_KEYS,
+    DISCOVERY_PROBE_COOLDOWN, MAX_DISCOVERY_PROBE_BYTES, MDNS_SERVICE, MDNS_SERVICE_FQDN,
 };
 pub use error::{ContractViolation, IdentityError};
 pub use home::{
     canonical_membership_bytes, canonical_revocation_bytes, device_auth_challenge_payload,
-    home_enrollment_pop_payload, server_auth_confirm_payload, sign_device_auth_challenge,
+    endpoint_identity_proof_payload, home_enrollment_pop_payload, is_valid_endpoint_proof_nonce,
+    server_auth_confirm_payload, sign_device_auth_challenge, sign_endpoint_identity_proof,
     sign_home_enrollment_pop, sign_server_auth_confirm, verify_device_auth_challenge,
-    verify_home_enrollment_pop, verify_membership, verify_revocation, verify_server_auth_confirm,
-    verify_server_auth_session, HomeAuthError, HomeRootAuthority, DEVICE_AUTH_DOMAIN_V1,
-    HOME_ENROLLMENT_POP_DOMAIN_V1, MEMBERSHIP_DOMAIN_V1, REVOCATION_DOMAIN_V1,
-    SERVER_AUTH_DOMAIN_V1,
+    verify_endpoint_identity_proof, verify_home_enrollment_pop, verify_membership,
+    verify_revocation, verify_server_auth_confirm, verify_server_auth_session,
+    EndpointIdentityProofRequest, EndpointIdentityProofResponse, HomeAuthError, HomeRootAuthority,
+    DEVICE_AUTH_DOMAIN_V1, ENDPOINT_PROOF_DOMAIN_V1, HOME_ENROLLMENT_POP_DOMAIN_V1,
+    MEMBERSHIP_DOMAIN_V1, REVOCATION_DOMAIN_V1, SERVER_AUTH_DOMAIN_V1,
 };
 pub use identity::IdentityManager;
 pub use pairing::PairingRegistry;
