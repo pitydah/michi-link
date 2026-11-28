@@ -122,3 +122,29 @@ Because mDNS TXT records and `GET /api/v1/server/info` are unsigned, coherence (
 ```
 
 Proves live endpoint private-key possession ONLY; grants **ZERO** Home trust, membership, or permissions.
+
+---
+
+## 9. R1.7.1 Additive Extension (ML-006): Serverless Mobile & Client Presence over Whisker
+
+`discovery-announce.schema.json` requires server transport fields (`host` + `port`). Serverless foreground clients such as `michi-mobile` (Android) MUST NOT invent fake HTTP ports or run permanent background servers.
+
+Instead, clients publish an additive signed **`client_presence`** datagram (`schemas/client-presence.schema.json`, max `2048` bytes) over the existing Whisker UDP multicast group (`224.0.0.167:53318`, TTL 2):
+
+- **Unambiguous Wire Discriminator:** `"type": "client_presence"` (existing server/receiver `Announce` has no `type`; fast probe has `"type": "discover"`). Existing `Announce` and `v1-lite` Stream receivers incur **ZERO** breaking changes.
+- **Conditional Server Transport Fields (`presence_mode`):**
+  - `"serverless_client"` (normative for `michi-mobile`): `host` and `port` MUST be omitted (never `0`, never `""`, never invented). Observers MUST set `reachable = false` (HTTP) and MUST NEVER insert the client into `ReceiverRegistry`.
+  - `"endpoint_client"` (optional for clients exposing an API endpoint): BOTH `host` and `port` (`1..=65535`) MUST be present, and explicit IP `host` MUST match the UDP datagram source IP.
+- **Canonical Ed25519 Signing Formula (`CLIENT_PRESENCE_DOMAIN_V1`):**
+  ```text
+  "michi-link-client-presence-v1\n" || compact_sorted_json(all fields except "signature")
+  ```
+- **Security & Freshness Guarantees:**
+  - Ed25519 signature verification + `BLAKE3(public_key) == michi_id`
+  - `timestamp_ms` within `±90_000 ms` + `(michi_id, nonce)` replay protection
+  - Bounded `ttl_seconds` (`15..=300`, recommended `60` for foreground Android) + monotonic `presence_generation >= 1`
+  - Strict role allowlist per service (`audio_receiver` is unconditionally forbidden)
+  - Public boolean `capabilities` only (zero tokens, passwords, claim tokens, or private library metadata)
+  - **Discovery ≠ Authorization:** A signed `client_presence` proves LAN key possession ONLY; it NEVER grants Home membership, bypasses revocation, or creates an authenticated session.
+- **Foreground-Only Android Lifecycle:** Mobile publishes `client_presence` while in foreground (e.g., on foreground start + every `20–30s` with `ttl_seconds: 60`). When backgrounded, Mobile simply stops emitting and observers expire presence cleanly after `ttl_seconds` (capped at `300s`). No permanent Android foreground service is required.
+- **Golden Vectors:** `tests/vectors/interop/ml006-client-presence-vectors.json`.

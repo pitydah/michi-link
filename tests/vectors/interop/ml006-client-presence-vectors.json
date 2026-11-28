@@ -1,0 +1,208 @@
+{
+  "schema": "michi.interop.ml006_client_presence_vectors.v1",
+  "description": "Deterministic golden vectors for ML-006 (KILLCRITIC R1.7.1): additive signed serverless client presence over Whisker UDP multicast (224.0.0.167:53318, max 2048 bytes). Allows Android michi-mobile to announce cryptographic presence, roles, TTL, and presence generation without inventing a fake HTTP host/port.",
+  "canonical_signing_formula": "\"michi-link-client-presence-v1\\n\" || compact_sorted_json(all_fields_except_signature)",
+  "serverless_mobile_golden": {
+    "client_seed_hex": "4444444444444444444444444444444444444444444444444444444444444444",
+    "verify_now_ms": 1785974885000,
+    "canonical_payload_utf8": "michi-link-client-presence-v1\n{\"api_version\":\"v1\",\"capabilities\":{\"aircat_client\":true,\"foreground_only\":true,\"remote_control\":true},\"device_id\":\"michi-mobile-golden-01\",\"device_type\":\"mobile\",\"identity_scheme\":\"ed25519-blake3-v1\",\"michi_id\":\"jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI\",\"name\":\"Michi Mobile Golden\",\"nonce\":\"ml006_golden_nonce_0123456789\",\"presence_generation\":1,\"presence_mode\":\"serverless_client\",\"public_key\":\"11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg\",\"roles\":[\"mobile_player\",\"remote_controller\",\"sync_client\"],\"service\":\"michi-mobile\",\"timestamp_ms\":1785974884586,\"ttl_seconds\":60,\"type\":\"client_presence\",\"version\":\"1.7.1\"}",
+    "payload": {
+      "type": "client_presence",
+      "identity_scheme": "ed25519-blake3-v1",
+      "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+      "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+      "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+      "device_id": "michi-mobile-golden-01",
+      "name": "Michi Mobile Golden",
+      "device_type": "mobile",
+      "service": "michi-mobile",
+      "roles": [
+        "mobile_player",
+        "remote_controller",
+        "sync_client"
+      ],
+      "api_version": "v1",
+      "version": "1.7.1",
+      "timestamp_ms": 1785974884586,
+      "nonce": "ml006_golden_nonce_0123456789",
+      "ttl_seconds": 60,
+      "presence_generation": 1,
+      "presence_mode": "serverless_client",
+      "capabilities": {
+        "aircat_client": true,
+        "foreground_only": true,
+        "remote_control": true
+      }
+    }
+  },
+  "valid_endpoint_client_example": {
+    "type": "client_presence",
+    "identity_scheme": "ed25519-blake3-v1",
+    "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+    "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+    "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+    "device_id": "michi-player-desktop-01",
+    "name": "Michi Music Player Desktop",
+    "device_type": "desktop",
+    "service": "michi-music-player",
+    "roles": [
+      "desktop_player",
+      "remote_controller"
+    ],
+    "api_version": "v1",
+    "version": "1.0.0",
+    "timestamp_ms": 1785974884586,
+    "nonce": "ml006_desktop_nonce_0123456789",
+    "ttl_seconds": 90,
+    "presence_generation": 2,
+    "presence_mode": "endpoint_client",
+    "host": "192.168.1.40",
+    "port": 8400,
+    "capabilities": {
+      "remote_control": true,
+      "library_browser": true
+    }
+  },
+  "invalid_client_presence_payloads": [
+    {
+      "label": "serverless_client_with_fake_port_rejected",
+      "payload": {
+        "type": "client_presence",
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+        "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+        "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+        "device_id": "michi-mobile-golden-01",
+        "name": "Michi Mobile Bad Port",
+        "device_type": "mobile",
+        "service": "michi-mobile",
+        "roles": ["mobile_player", "remote_controller"],
+        "api_version": "v1",
+        "version": "1.7.1",
+        "timestamp_ms": 1785974884586,
+        "nonce": "ml006_golden_nonce_0123456789",
+        "ttl_seconds": 60,
+        "presence_generation": 1,
+        "presence_mode": "serverless_client",
+        "port": 9090,
+        "capabilities": { "remote_control": true }
+      }
+    },
+    {
+      "label": "endpoint_client_missing_host_port_rejected",
+      "payload": {
+        "type": "client_presence",
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+        "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+        "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+        "device_id": "michi-player-01",
+        "name": "Missing Endpoint",
+        "device_type": "desktop",
+        "service": "michi-music-player",
+        "roles": ["desktop_player"],
+        "api_version": "v1",
+        "version": "1.0.0",
+        "timestamp_ms": 1785974884586,
+        "nonce": "ml006_golden_nonce_0123456789",
+        "ttl_seconds": 60,
+        "presence_generation": 1,
+        "presence_mode": "endpoint_client",
+        "capabilities": { "remote_control": true }
+      }
+    },
+    {
+      "label": "mobile_claiming_audio_receiver_role_rejected",
+      "payload": {
+        "type": "client_presence",
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+        "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+        "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+        "device_id": "michi-mobile-01",
+        "name": "Fake Receiver Mobile",
+        "device_type": "mobile",
+        "service": "michi-mobile",
+        "roles": ["audio_receiver"],
+        "api_version": "v1",
+        "version": "1.7.1",
+        "timestamp_ms": 1785974884586,
+        "nonce": "ml006_golden_nonce_0123456789",
+        "ttl_seconds": 60,
+        "presence_generation": 1,
+        "presence_mode": "serverless_client",
+        "capabilities": { "remote_control": true }
+      }
+    },
+    {
+      "label": "ttl_below_minimum_rejected",
+      "payload": {
+        "type": "client_presence",
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+        "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+        "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+        "device_id": "michi-mobile-01",
+        "name": "Bad TTL Mobile",
+        "device_type": "mobile",
+        "service": "michi-mobile",
+        "roles": ["mobile_player"],
+        "api_version": "v1",
+        "version": "1.7.1",
+        "timestamp_ms": 1785974884586,
+        "nonce": "ml006_golden_nonce_0123456789",
+        "ttl_seconds": 5,
+        "presence_generation": 1,
+        "presence_mode": "serverless_client",
+        "capabilities": { "remote_control": true }
+      }
+    },
+    {
+      "label": "presence_generation_zero_rejected",
+      "payload": {
+        "type": "client_presence",
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+        "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+        "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+        "device_id": "michi-mobile-01",
+        "name": "Zero Gen Mobile",
+        "device_type": "mobile",
+        "service": "michi-mobile",
+        "roles": ["mobile_player"],
+        "api_version": "v1",
+        "version": "1.7.1",
+        "timestamp_ms": 1785974884586,
+        "nonce": "ml006_golden_nonce_0123456789",
+        "ttl_seconds": 60,
+        "presence_generation": 0,
+        "presence_mode": "serverless_client",
+        "capabilities": { "remote_control": true }
+      }
+    },
+    {
+      "label": "unknown_secret_field_rejected",
+      "payload": {
+        "type": "client_presence",
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+        "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+        "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+        "device_id": "michi-mobile-01",
+        "name": "Secret Leak Mobile",
+        "device_type": "mobile",
+        "service": "michi-mobile",
+        "roles": ["mobile_player"],
+        "api_version": "v1",
+        "version": "1.7.1",
+        "timestamp_ms": 1785974884586,
+        "nonce": "ml006_golden_nonce_0123456789",
+        "ttl_seconds": 60,
+        "presence_generation": 1,
+        "presence_mode": "serverless_client",
+        "capabilities": { "remote_control": true },
+        "session_token": "michi_home_leaked"
+      }
+    }
+  ]
+}

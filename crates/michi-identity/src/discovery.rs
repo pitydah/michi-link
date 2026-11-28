@@ -66,6 +66,131 @@ pub const MDNS_SERVICE_FQDN: &str = "_michi-link._tcp.local.";
 pub const MAX_DISCOVERY_PROBE_BYTES: usize = 256;
 /// Minimum global cooldown between probe-triggered multicast announces (anti-amplification).
 pub const DISCOVERY_PROBE_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(5);
+/// Domain separator prefix for ML-006 signed client presence over Whisker (`224.0.0.167:53318`).
+pub const CLIENT_PRESENCE_DOMAIN_V1: &[u8] = b"michi-link-client-presence-v1";
+/// Maximum permitted datagram size for an ML-006 client presence payload (2 KiB).
+pub const MAX_CLIENT_PRESENCE_BYTES: usize = 2048;
+/// Minimum allowed client presence TTL in seconds.
+pub const CLIENT_PRESENCE_TTL_MIN_SECS: u32 = 15;
+/// Maximum allowed client presence TTL in seconds.
+pub const CLIENT_PRESENCE_TTL_MAX_SECS: u32 = 300;
+/// Recommended default TTL in seconds for foreground mobile presence.
+pub const CLIENT_PRESENCE_TTL_DEFAULT_SECS: u32 = 60;
+
+/// Declares whether a client presence datagram is serverless (no HTTP listener) or exposes an API endpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ClientPresenceMode {
+    #[serde(rename = "serverless_client")]
+    ServerlessClient,
+    #[serde(rename = "endpoint_client")]
+    EndpointClient,
+}
+
+impl ClientPresenceMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::ServerlessClient => "serverless_client",
+            Self::EndpointClient => "endpoint_client",
+        }
+    }
+}
+
+/// Hardware/form-factor classification for ML-006 client presence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ClientPresenceDeviceType {
+    #[serde(rename = "mobile")]
+    Mobile,
+    #[serde(rename = "desktop")]
+    Desktop,
+    #[serde(rename = "player")]
+    Player,
+}
+
+impl ClientPresenceDeviceType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Mobile => "mobile",
+            Self::Desktop => "desktop",
+            Self::Player => "player",
+        }
+    }
+}
+
+/// Input profile for building a signed ML-006 `WhiskerClientPresence` payload.
+#[derive(Debug, Clone)]
+pub struct ClientPresenceProfile {
+    pub device_id: String,
+    pub name: String,
+    pub device_type: ClientPresenceDeviceType,
+    pub service: Service,
+    pub roles: Vec<Role>,
+    pub api_version: ApiVersion,
+    pub version: String,
+    pub ttl_seconds: u32,
+    pub presence_generation: u64,
+    pub presence_mode: ClientPresenceMode,
+    pub capabilities: std::collections::BTreeMap<String, bool>,
+    pub michi_home_id: Option<String>,
+    pub host: Option<String>,
+    pub port: Option<u16>,
+}
+
+/// Wire DTO for ML-006 signed client presence over Whisker UDP multicast (`224.0.0.167:53318`).
+///
+/// Allows serverless foreground clients (such as `michi-mobile`) to announce cryptographic
+/// presence, roles, TTL, and presence generation WITHOUT inventing a fake HTTP `host`/`port`.
+/// Grants ZERO Home membership, session trust, or permissions.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WhiskerClientPresence {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub identity_scheme: String,
+    pub michi_id: String,
+    pub public_key: String,
+    pub signature: String,
+    pub device_id: String,
+    pub name: String,
+    pub device_type: ClientPresenceDeviceType,
+    pub service: Service,
+    pub roles: Vec<Role>,
+    pub api_version: ApiVersion,
+    pub version: String,
+    pub timestamp_ms: i64,
+    pub nonce: String,
+    pub ttl_seconds: u32,
+    pub presence_generation: u64,
+    pub presence_mode: ClientPresenceMode,
+    pub capabilities: std::collections::BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub michi_home_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+}
+
+impl WhiskerClientPresence {
+    /// Parses a raw UDP datagram as an ML-006 `WhiskerClientPresence` if it fits within
+    /// `MAX_CLIENT_PRESENCE_BYTES` and carries `"type": "client_presence"`.
+    pub fn parse_raw(bytes: &[u8]) -> Option<Self> {
+        if bytes.is_empty() || bytes.len() > MAX_CLIENT_PRESENCE_BYTES {
+            return None;
+        }
+        let parsed: Self = serde_json::from_slice(bytes).ok()?;
+        if parsed.kind != "client_presence" {
+            return None;
+        }
+        Some(parsed)
+    }
+
+    /// Returns true if this client explicitly advertises an HTTP API endpoint (`endpoint_client`).
+    pub fn has_http_endpoint(&self) -> bool {
+        self.presence_mode == ClientPresenceMode::EndpointClient
+            && self.host.as_deref().is_some_and(|h| !h.is_empty())
+            && self.port.is_some_and(|p| p >= 1)
+    }
+}
 
 /// Optional bounded UDP multicast probe (`schemas/discovery-probe.schema.json`) that asks
 /// ready Michi peers to emit their standard signed multicast Announce promptly.
@@ -608,6 +733,427 @@ impl DiscoveryEngine {
             map.insert("timestamp_ms".into(), Value::Number(ts.into()));
         }
         serde_json::to_vec(&map).unwrap_or_default()
+    }
+
+    /// Validates ML-006 client presence profile invariants (roles, service, mode, TTL,
+    /// generation, capabilities without secret keys, conditional host/port).
+    pub fn validate_client_presence_profile(
+        profile: &ClientPresenceProfile,
+    ) -> Result<(), IdentityError> {
+        Self::validate_client_presence_fields(
+            &profile.device_id,
+            &profile.name,
+            profile.device_type,
+            profile.service,
+            &profile.roles,
+            profile.api_version,
+            &profile.version,
+            profile.ttl_seconds,
+            profile.presence_generation,
+            profile.presence_mode,
+            &profile.capabilities,
+            profile.michi_home_id.as_deref(),
+            profile.host.as_deref(),
+            profile.port,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn validate_client_presence_fields(
+        device_id: &str,
+        name: &str,
+        device_type: ClientPresenceDeviceType,
+        service: Service,
+        roles: &[Role],
+        api_version: ApiVersion,
+        version: &str,
+        ttl_seconds: u32,
+        presence_generation: u64,
+        presence_mode: ClientPresenceMode,
+        capabilities: &std::collections::BTreeMap<String, bool>,
+        michi_home_id: Option<&str>,
+        host: Option<&str>,
+        port: Option<u16>,
+    ) -> Result<(), IdentityError> {
+        if device_id.is_empty()
+            || device_id.len() > 64
+            || !device_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        if name.is_empty() || name.len() > 128 {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        if version.is_empty()
+            || version.len() > 64
+            || !version.bytes().all(|b| {
+                b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'+' || b == b'-'
+            })
+        {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        if api_version != ApiVersion::V1 {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidApiVersionProfile,
+            ));
+        }
+        if !(CLIENT_PRESENCE_TTL_MIN_SECS..=CLIENT_PRESENCE_TTL_MAX_SECS).contains(&ttl_seconds) {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        if presence_generation == 0 {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        if roles.is_empty() {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidRoleProfile,
+            ));
+        }
+        // Reject duplicate roles or forbidden audio_receiver role.
+        let mut seen_roles = std::collections::HashSet::new();
+        for r in roles {
+            if !seen_roles.insert(*r) || *r == Role::AudioReceiver {
+                return Err(IdentityError::ContractViolation(
+                    ContractViolation::InvalidRoleProfile,
+                ));
+            }
+        }
+        match service {
+            Service::Mobile => {
+                if device_type != ClientPresenceDeviceType::Mobile {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidServiceProfile,
+                    ));
+                }
+                let allowed = [Role::MobilePlayer, Role::RemoteController, Role::SyncClient];
+                if roles.iter().any(|r| !allowed.contains(r)) {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidRoleProfile,
+                    ));
+                }
+            }
+            Service::MusicPlayer => {
+                if !matches!(
+                    device_type,
+                    ClientPresenceDeviceType::Desktop | ClientPresenceDeviceType::Player
+                ) {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidServiceProfile,
+                    ));
+                }
+                let allowed = [
+                    Role::DesktopPlayer,
+                    Role::LibraryMaster,
+                    Role::SyncHost,
+                    Role::RemoteController,
+                ];
+                if roles.iter().any(|r| !allowed.contains(r)) {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidRoleProfile,
+                    ));
+                }
+            }
+            // Servers and Stream receivers MUST use discovery-announce.schema.json.
+            Service::MicroServer | Service::StreamStandard | Service::StreamHiFi => {
+                return Err(IdentityError::ContractViolation(
+                    ContractViolation::InvalidServiceProfile,
+                ));
+            }
+        }
+        if capabilities.is_empty() || capabilities.len() > 32 {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        for key in capabilities.keys() {
+            if key.is_empty()
+                || key.len() > 64
+                || !key.as_bytes()[0].is_ascii_lowercase()
+                || !key.bytes().all(|b| {
+                    b.is_ascii_lowercase()
+                        || b.is_ascii_digit()
+                        || b == b'_'
+                        || b == b'.'
+                        || b == b'-'
+                })
+            {
+                return Err(IdentityError::ContractViolation(
+                    ContractViolation::InvalidServiceProfile,
+                ));
+            }
+            for forbidden in ["token", "secret", "password", "private_key", "claim"] {
+                if key.contains(forbidden) {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidServiceProfile,
+                    ));
+                }
+            }
+        }
+        if let Some(hid) = michi_home_id {
+            if hid.len() != 43 || crate::types::decode_base64url_strict(hid).is_err() {
+                return Err(IdentityError::ContractViolation(
+                    ContractViolation::InvalidServiceProfile,
+                ));
+            }
+        }
+        match presence_mode {
+            ClientPresenceMode::ServerlessClient => {
+                if host.is_some() || port.is_some() {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidServiceProfile,
+                    ));
+                }
+            }
+            ClientPresenceMode::EndpointClient => match (host, port) {
+                (Some(h), Some(p)) if !h.is_empty() && h.len() <= 255 && p >= 1 => {}
+                _ => {
+                    return Err(IdentityError::ContractViolation(
+                        ContractViolation::InvalidServiceProfile,
+                    ));
+                }
+            },
+        }
+        Ok(())
+    }
+
+    /// Canonical deterministic bytes signed by Ed25519 for ML-006 `WhiskerClientPresence`:
+    /// `"michi-link-client-presence-v1\n" || compact_sorted_json(all fields except signature)`.
+    pub fn canonical_client_presence_bytes(presence: &WhiskerClientPresence) -> Vec<u8> {
+        let mut map = Map::new();
+        map.insert(
+            "api_version".into(),
+            Value::String(presence.api_version.as_str().into()),
+        );
+        map.insert(
+            "capabilities".into(),
+            serde_json::to_value(&presence.capabilities).unwrap_or(Value::Null),
+        );
+        map.insert(
+            "device_id".into(),
+            Value::String(presence.device_id.clone()),
+        );
+        map.insert(
+            "device_type".into(),
+            Value::String(presence.device_type.as_str().into()),
+        );
+        if let Some(host) = &presence.host {
+            map.insert("host".into(), Value::String(host.clone()));
+        }
+        map.insert(
+            "identity_scheme".into(),
+            Value::String(presence.identity_scheme.clone()),
+        );
+        if let Some(home_id) = &presence.michi_home_id {
+            map.insert("michi_home_id".into(), Value::String(home_id.clone()));
+        }
+        map.insert("michi_id".into(), Value::String(presence.michi_id.clone()));
+        map.insert("name".into(), Value::String(presence.name.clone()));
+        map.insert("nonce".into(), Value::String(presence.nonce.clone()));
+        if let Some(port) = presence.port {
+            map.insert("port".into(), Value::Number(port.into()));
+        }
+        map.insert(
+            "presence_generation".into(),
+            Value::Number(presence.presence_generation.into()),
+        );
+        map.insert(
+            "presence_mode".into(),
+            Value::String(presence.presence_mode.as_str().into()),
+        );
+        map.insert(
+            "public_key".into(),
+            Value::String(presence.public_key.clone()),
+        );
+        map.insert(
+            "roles".into(),
+            Value::Array(
+                presence
+                    .roles
+                    .iter()
+                    .map(|r| Value::String(r.as_str().into()))
+                    .collect(),
+            ),
+        );
+        map.insert(
+            "service".into(),
+            Value::String(presence.service.as_str().into()),
+        );
+        map.insert(
+            "timestamp_ms".into(),
+            Value::Number(presence.timestamp_ms.into()),
+        );
+        map.insert(
+            "ttl_seconds".into(),
+            Value::Number(presence.ttl_seconds.into()),
+        );
+        map.insert("type".into(), Value::String(presence.kind.clone()));
+        map.insert("version".into(), Value::String(presence.version.clone()));
+
+        let mut out = Vec::with_capacity(CLIENT_PRESENCE_DOMAIN_V1.len() + 1 + 512);
+        out.extend_from_slice(CLIENT_PRESENCE_DOMAIN_V1);
+        out.push(b'\n');
+        out.extend_from_slice(&serde_json::to_vec(&map).unwrap_or_default());
+        out
+    }
+
+    /// Builds a signed ML-006 `WhiskerClientPresence` datagram with fresh timestamp and random nonce.
+    pub fn build_signed_client_presence(
+        &self,
+        profile: &ClientPresenceProfile,
+    ) -> Result<WhiskerClientPresence, IdentityError> {
+        let now_ms = Self::now_ms();
+        let nonce_bytes: [u8; 16] = rand::random();
+        let nonce = crate::types::encode_base64url(&nonce_bytes);
+        self.build_signed_client_presence_with_params(profile, now_ms, nonce)
+    }
+
+    /// Deterministic builder for golden vectors and repeatable tests.
+    pub fn build_signed_client_presence_with_params(
+        &self,
+        profile: &ClientPresenceProfile,
+        timestamp_ms: i64,
+        nonce: String,
+    ) -> Result<WhiskerClientPresence, IdentityError> {
+        Self::validate_client_presence_profile(profile)?;
+        if timestamp_ms < 0
+            || !(22..=64).contains(&nonce.len())
+            || !nonce
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+
+        let mut presence = WhiskerClientPresence {
+            kind: "client_presence".to_string(),
+            identity_scheme: crate::IDENTITY_SCHEME_V1.to_string(),
+            michi_id: self.identity.michi_id().to_base64url(),
+            public_key: self.identity.public_key_base64url(),
+            signature: String::new(),
+            device_id: profile.device_id.clone(),
+            name: profile.name.clone(),
+            device_type: profile.device_type,
+            service: profile.service,
+            roles: profile.roles.clone(),
+            api_version: profile.api_version,
+            version: profile.version.clone(),
+            timestamp_ms,
+            nonce,
+            ttl_seconds: profile.ttl_seconds,
+            presence_generation: profile.presence_generation,
+            presence_mode: profile.presence_mode,
+            capabilities: profile.capabilities.clone(),
+            michi_home_id: profile.michi_home_id.clone(),
+            host: profile.host.clone(),
+            port: profile.port,
+        };
+        let canonical = Self::canonical_client_presence_bytes(&presence);
+        let (sig, _) = self.identity.sign_base64url(&canonical);
+        presence.signature = sig;
+        Ok(presence)
+    }
+
+    /// Verifies an incoming ML-006 `WhiskerClientPresence` payload.
+    pub fn verify_client_presence(
+        &self,
+        presence: &WhiskerClientPresence,
+        source: Option<SocketAddr>,
+    ) -> Result<TrustLevel, IdentityError> {
+        self.verify_client_presence_at(presence, source, Self::now_ms())
+    }
+
+    /// Same as `verify_client_presence` with an injectable clock (tests).
+    pub fn verify_client_presence_at(
+        &self,
+        presence: &WhiskerClientPresence,
+        source: Option<SocketAddr>,
+        now_ms: i64,
+    ) -> Result<TrustLevel, IdentityError> {
+        if presence.kind != "client_presence"
+            || presence.identity_scheme != crate::IDENTITY_SCHEME_V1
+        {
+            return Ok(TrustLevel::Invalid);
+        }
+        if presence.timestamp_ms < 0
+            || !(22..=64).contains(&presence.nonce.len())
+            || !presence
+                .nonce
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Ok(TrustLevel::Invalid);
+        }
+        Self::validate_client_presence_fields(
+            &presence.device_id,
+            &presence.name,
+            presence.device_type,
+            presence.service,
+            &presence.roles,
+            presence.api_version,
+            &presence.version,
+            presence.ttl_seconds,
+            presence.presence_generation,
+            presence.presence_mode,
+            &presence.capabilities,
+            presence.michi_home_id.as_deref(),
+            presence.host.as_deref(),
+            presence.port,
+        )?;
+
+        // 1. Ed25519 signature over domain-separated canonical bytes.
+        let canonical = Self::canonical_client_presence_bytes(presence);
+        let valid = IdentityManager::verify(&canonical, &presence.signature, &presence.public_key)?;
+        if !valid {
+            return Ok(TrustLevel::Invalid);
+        }
+
+        // 2. michi_id must derive from public_key via BLAKE3.
+        let derived = IdentityManager::derive_michi_id(&presence.public_key)?;
+        if derived.to_base64url() != presence.michi_id {
+            return Ok(TrustLevel::Invalid);
+        }
+
+        // 3. Timestamp freshness window (±90s).
+        let delta = now_ms - presence.timestamp_ms;
+        if delta.abs() > TIMESTAMP_WINDOW_MS {
+            return Err(IdentityError::TimestampOutOfWindow);
+        }
+
+        // 4. Replay protection keyed by (michi_id, nonce).
+        if self.replay.is_replay(
+            &presence.michi_id,
+            &presence.nonce,
+            presence.timestamp_ms,
+            now_ms,
+        ) {
+            return Err(IdentityError::ReplayDetected);
+        }
+
+        // 5. Source IP binding when an explicit API endpoint is advertised (endpoint_client).
+        if presence.presence_mode == ClientPresenceMode::EndpointClient {
+            if let (Some(src), Some(host)) = (source, presence.host.as_deref()) {
+                if let Ok(ip) = IpAddr::from_str(host) {
+                    if ip != src.ip() {
+                        return Ok(TrustLevel::Invalid);
+                    }
+                }
+            }
+        }
+
+        Ok(TrustLevel::Verified(presence.michi_id.clone()))
     }
 
     /// Returns a subscriber for discovered peers (independent queue).
@@ -1278,6 +1824,229 @@ mod tests {
             assert!(
                 MdnsTxtRecord::validate_txt_keys(&bad).is_err(),
                 "must reject secret TXT key {secret_key}"
+            );
+        }
+    }
+
+    fn mobile_serverless_presence_profile() -> ClientPresenceProfile {
+        let mut caps = BTreeMap::new();
+        caps.insert("aircat_client".to_string(), true);
+        caps.insert("foreground_only".to_string(), true);
+        caps.insert("remote_control".to_string(), true);
+        ClientPresenceProfile {
+            device_id: "michi-mobile-pixel-01".to_string(),
+            name: "Pixel Michi Mobile".to_string(),
+            device_type: ClientPresenceDeviceType::Mobile,
+            service: Service::Mobile,
+            roles: vec![Role::MobilePlayer, Role::RemoteController, Role::SyncClient],
+            api_version: ApiVersion::V1,
+            version: "1.7.1".to_string(),
+            ttl_seconds: 60,
+            presence_generation: 1,
+            presence_mode: ClientPresenceMode::ServerlessClient,
+            capabilities: caps,
+            michi_home_id: None,
+            host: None,
+            port: None,
+        }
+    }
+
+    #[test]
+    fn test_ml006_serverless_mobile_presence_sign_verify_and_security_guards() {
+        let mobile_id = identity("mobile-a");
+        let engine = DiscoveryEngine::new(mobile_id.clone());
+        let verifier = DiscoveryEngine::new(identity("micro-server"));
+        let now_ms: i64 = 1_785_974_884_586;
+
+        let profile = mobile_serverless_presence_profile();
+        let presence = engine
+            .build_signed_client_presence_with_params(
+                &profile,
+                now_ms,
+                "ml006_nonce_0123456789abcdef".to_string(),
+            )
+            .expect("valid serverless mobile presence");
+
+        assert!(!presence.has_http_endpoint());
+        assert!(presence.host.is_none());
+        assert!(presence.port.is_none());
+
+        let wire = serde_json::to_vec(&presence).unwrap();
+        assert!(wire.len() <= MAX_CLIENT_PRESENCE_BYTES);
+        let parsed = WhiskerClientPresence::parse_raw(&wire).expect("parse_raw valid");
+        assert_eq!(parsed, presence);
+
+        // Valid verification with arbitrary LAN UDP source IP (no host/port required)
+        let src: SocketAddr = "192.168.1.77:54321".parse().unwrap();
+        let trust = verifier
+            .verify_client_presence_at(&parsed, Some(src), now_ms + 500)
+            .expect("verify valid");
+        assert_eq!(
+            trust,
+            TrustLevel::Verified(mobile_id.michi_id().to_base64url())
+        );
+
+        // Replay rejected
+        let replay_err = verifier
+            .verify_client_presence_at(&parsed, Some(src), now_ms + 1000)
+            .unwrap_err();
+        assert!(matches!(replay_err, IdentityError::ReplayDetected));
+
+        // Tampered signature rejected
+        let mut tampered = parsed.clone();
+        tampered.name = "Spoofed Name".to_string();
+        tampered.nonce = "ml006_nonce_tampered_0123456".to_string();
+        assert_eq!(
+            verifier
+                .verify_client_presence_at(&tampered, Some(src), now_ms + 1000)
+                .unwrap(),
+            TrustLevel::Invalid
+        );
+
+        // Timestamp out of window rejected
+        let stale = engine
+            .build_signed_client_presence_with_params(
+                &profile,
+                now_ms - 120_000,
+                "ml006_nonce_stale_0123456789".to_string(),
+            )
+            .unwrap();
+        assert!(matches!(
+            verifier.verify_client_presence_at(&stale, Some(src), now_ms),
+            Err(IdentityError::TimestampOutOfWindow)
+        ));
+
+        // Serverless mobile MUST reject host/port
+        let mut bad_serverless = profile.clone();
+        bad_serverless.port = Some(9090);
+        assert!(engine
+            .build_signed_client_presence(&bad_serverless)
+            .is_err());
+
+        // Mobile MUST reject audio_receiver role
+        let mut bad_role = profile.clone();
+        bad_role.roles = vec![Role::AudioReceiver];
+        assert!(engine.build_signed_client_presence(&bad_role).is_err());
+
+        // Secret-like capability keys rejected
+        let mut bad_cap = profile.clone();
+        bad_cap.capabilities.insert("auth_token".to_string(), true);
+        assert!(engine.build_signed_client_presence(&bad_cap).is_err());
+
+        // TTL bounds & generation >= 1 enforced
+        let mut bad_ttl = profile.clone();
+        bad_ttl.ttl_seconds = 5;
+        assert!(engine.build_signed_client_presence(&bad_ttl).is_err());
+        let mut bad_gen = profile.clone();
+        bad_gen.presence_generation = 0;
+        assert!(engine.build_signed_client_presence(&bad_gen).is_err());
+
+        // Endpoint client enforces host/port AND source IP binding
+        let mut endpoint_prof = profile.clone();
+        endpoint_prof.service = Service::MusicPlayer;
+        endpoint_prof.device_type = ClientPresenceDeviceType::Desktop;
+        endpoint_prof.roles = vec![Role::DesktopPlayer, Role::RemoteController];
+        endpoint_prof.presence_mode = ClientPresenceMode::EndpointClient;
+        endpoint_prof.host = Some("192.168.1.40".to_string());
+        endpoint_prof.port = Some(8400);
+        let ep = engine
+            .build_signed_client_presence_with_params(
+                &endpoint_prof,
+                now_ms,
+                "ml006_nonce_endpoint_0123456".to_string(),
+            )
+            .unwrap();
+        assert!(ep.has_http_endpoint());
+        let wrong_src: SocketAddr = "192.168.1.99:54321".parse().unwrap();
+        assert_eq!(
+            verifier
+                .verify_client_presence_at(&ep, Some(wrong_src), now_ms + 100)
+                .unwrap(),
+            TrustLevel::Invalid,
+            "endpoint_client must enforce source IP binding"
+        );
+        let ok_src: SocketAddr = "192.168.1.40:54321".parse().unwrap();
+        let verifier2 = DiscoveryEngine::new(identity("micro-server-2"));
+        assert_eq!(
+            verifier2
+                .verify_client_presence_at(&ep, Some(ok_src), now_ms + 100)
+                .unwrap(),
+            TrustLevel::Verified(mobile_id.michi_id().to_base64url())
+        );
+    }
+
+    #[test]
+    fn test_ml006_deterministic_golden_vector() {
+        use ed25519_dalek::{Signer, SigningKey};
+
+        let seed = [0x44u8; 32];
+        let sk = SigningKey::from_bytes(&seed);
+        let vk = sk.verifying_key();
+        let pk_b64 = encode_base64url(&vk.to_bytes());
+        let michi_id = crate::types::MichiId::from_public_key(&vk).to_base64url();
+
+        let mut caps = BTreeMap::new();
+        caps.insert("aircat_client".to_string(), true);
+        caps.insert("foreground_only".to_string(), true);
+        caps.insert("remote_control".to_string(), true);
+
+        let mut presence = WhiskerClientPresence {
+            kind: "client_presence".to_string(),
+            identity_scheme: crate::IDENTITY_SCHEME_V1.to_string(),
+            michi_id: michi_id.clone(),
+            public_key: pk_b64.clone(),
+            signature: String::new(),
+            device_id: "michi-mobile-golden-01".to_string(),
+            name: "Michi Mobile Golden".to_string(),
+            device_type: ClientPresenceDeviceType::Mobile,
+            service: Service::Mobile,
+            roles: vec![Role::MobilePlayer, Role::RemoteController, Role::SyncClient],
+            api_version: ApiVersion::V1,
+            version: "1.7.1".to_string(),
+            timestamp_ms: 1_785_974_884_586,
+            nonce: "ml006_golden_nonce_0123456789".to_string(),
+            ttl_seconds: 60,
+            presence_generation: 1,
+            presence_mode: ClientPresenceMode::ServerlessClient,
+            capabilities: caps,
+            michi_home_id: None,
+            host: None,
+            port: None,
+        };
+        let canonical = DiscoveryEngine::canonical_client_presence_bytes(&presence);
+        let sig = sk.sign(&canonical);
+        presence.signature = encode_base64url(&sig.to_bytes());
+
+        // Verify via DiscoveryEngine
+        let verifier = DiscoveryEngine::new(identity("verifier"));
+        let trust = verifier
+            .verify_client_presence_at(&presence, None, 1_785_974_885_000)
+            .expect("golden vector verifies");
+        assert_eq!(trust, TrustLevel::Verified(michi_id.clone()));
+
+        // Verify cross-file golden vector JSON matches byte-for-byte once written
+        let vec_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/vectors/interop/ml006-client-presence-vectors.json");
+        if vec_path.exists() {
+            let raw = std::fs::read_to_string(&vec_path).unwrap();
+            let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+            let expected: WhiskerClientPresence =
+                serde_json::from_value(v["serverless_mobile_golden"]["payload"].clone()).unwrap();
+            assert_eq!(expected, presence);
+            assert_eq!(
+                v["serverless_mobile_golden"]["canonical_payload_utf8"]
+                    .as_str()
+                    .unwrap(),
+                std::str::from_utf8(&canonical).unwrap()
+            );
+        } else {
+            eprintln!(
+                "ML006_GOLDEN_JSON={}",
+                serde_json::to_string_pretty(&presence).unwrap()
+            );
+            eprintln!(
+                "ML006_CANONICAL={}",
+                std::str::from_utf8(&canonical).unwrap()
             );
         }
     }

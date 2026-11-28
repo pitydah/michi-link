@@ -929,6 +929,31 @@ function main() {
     );
   }
 
+  // --- R1.7.1 ML-006 Serverless Client Presence over Whisker ---
+  const ml006Vectors = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, "tests", "vectors", "interop", "ml006-client-presence-vectors.json"),
+      "utf8"
+    )
+  );
+  check(
+    "positive: client-presence accepts canonical ML-006 serverless mobile golden vector",
+    V("client-presence")(ml006Vectors.serverless_mobile_golden.payload),
+    V("client-presence")
+  );
+  check(
+    "positive: client-presence accepts valid endpoint_client desktop payload",
+    V("client-presence")(ml006Vectors.valid_endpoint_client_example),
+    V("client-presence")
+  );
+  for (const item of ml006Vectors.invalid_client_presence_payloads) {
+    rejects(
+      `negative: client-presence rejects ${item.label}`,
+      "client-presence",
+      item.payload
+    );
+  }
+
   const total = passed + failed;
   console.log(`\n${total} checks: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

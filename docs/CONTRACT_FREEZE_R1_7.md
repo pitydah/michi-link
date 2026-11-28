@@ -31,6 +31,7 @@ Clients MUST negotiate optional capabilities via boolean flags in `GET /api/v1/s
 | Discovery Publisher Diagnostics | **Optional (R1.6+)** | `GET /api/v1/discovery/status` (`200` vs `404`) | `discovery-diagnostics.schema.json` |
 | Whisker Fast Discovery Probe | **Optional (R1.7+)** | Bounded `discover` probe on `224.0.0.167:53318` (`<= 256B`, global `>= 5s` cooldown, multicast-only reply) | `discovery-probe.schema.json` |
 | Public Endpoint Identity PoP | **Optional (R1.7+)** | `features.endpoint_identity_proof_v1 == true` | `identity-proof-request.schema.json`, `identity-proof-response.schema.json` |
+| Serverless Client Presence (`ML-006`) | **Optional (R1.7.1+)** | Whisker UDP `224.0.0.167:53318` `"type": "client_presence"` (`<= 2048B`, `presence_mode: "serverless_client"`) | `client-presence.schema.json` |
 | Home Authority, Enrollment & Mutual Auth | **Mandatory for Home** | `tls_ready == true` + `home_tls_spki_pinned == true` | `michi-home.schema.json`, `home-enrollment-*.schema.json`, `device-auth-*.schema.json`, `michi-membership.schema.json`, `home-device-roster.schema.json`, `home-device-revocation.schema.json` |
 | AirCat Strict v1 (`michi.aircat.original.v1`) | **Optional (5-flag gate)** | All 5 flags in `AIRCAT_REQUIRED_CAPABILITIES` == `true` | `aircat-*.schema.json` |
 | Michi Control & Atomic Queue (`R1.5+`) | **Mandatory for playback hosts** | `features.playback == true && features.queue == true` + `server_boot_id` present | `playback-*.schema.json`, `queue*.schema.json` |
@@ -48,6 +49,7 @@ Clients MUST negotiate optional capabilities via boolean flags in `GET /api/v1/s
    - `michi-link-revocation-v1`
    - `MICHI-AIRCAT-GRANT-V1`
    - Additive R1.7 domain: `michi-link-endpoint-proof-v1` (used exclusively by `POST /api/v1/identity/prove`).
+   - Additive R1.7.1 domain (`ML-006`): `michi-link-client-presence-v1` (used exclusively by signed Whisker `client_presence` datagrams; zero impact on existing v1 transcripts or `v1-lite`).
 2. **Optional Field Omission**: Optional fields in signed structures (`Announce.michi_home_id`, `Announce.membership_fingerprint`, `MdnsTxtRecord.tls_port`, `MdnsTxtRecord.michi_home_id`) MUST be omitted when absent — NEVER serialized as empty strings `""`.
 3. **Explicit Nullability**:
    - `GET /api/v1/playback/state`: `track_id`, `current_track`, `duration_ms`, `current_index`, `current_item_id`, `previous_volume` are explicitly nullable (`null` when stopped/empty).
