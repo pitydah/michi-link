@@ -56,7 +56,9 @@ pub use capabilities::{
     CAP_SYNC_MANIFEST, IDENTITY_SCHEME_V1,
 };
 
-pub use discovery::DiscoveryEngine;
+pub use discovery::{
+    DiscoveryEngine, MdnsTxtRecord, ALLOWED_MDNS_TXT_KEYS, MDNS_SERVICE, MDNS_SERVICE_FQDN,
+};
 pub use error::{ContractViolation, IdentityError};
 pub use home::{
     canonical_membership_bytes, canonical_revocation_bytes, device_auth_challenge_payload,

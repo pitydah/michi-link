@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/discovery-diagnostics.schema.json",
+  "title": "DiscoveryDiagnostics",
+  "description": "Operational discovery publisher and LAN readiness diagnostics exposed by Michi servers so operators and clients can verify Whisker multicast, mDNS publishing, selected interfaces, TLS readiness, and container bridge warnings without leaking secrets.",
+  "type": "object",
+  "required": [
+    "ready",
+    "http_port",
+    "tls_ready",
+    "whisker",
+    "mdns",
+    "interfaces",
+    "advertised_addresses",
+    "warnings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ready": {
+      "type": "boolean",
+      "description": "True when the API listener and database are ready to accept client connections."
+    },
+    "http_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "tls_port": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 65535 },
+        { "type": "null" }
+      ]
+    },
+    "tls_ready": {
+      "type": "boolean"
+    },
+    "deployment_platform": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "bridge_isolation_detected": {
+      "type": "boolean",
+      "description": "True when only container/virtual bridge IPv4 interfaces were detected and multicast/mDNS will likely not reach physical LAN devices."
+    },
+    "whisker": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "announcing",
+        "multicast_group",
+        "multicast_port",
+        "announce_interval_seconds",
+        "offline_ttl_seconds",
+        "announces_sent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "announcing": { "type": "boolean" },
+        "multicast_group": { "type": "string", "const": "224.0.0.167" },
+        "multicast_port": { "type": "integer", "const": 53318 },
+        "announce_interval_seconds": { "type": "integer", "minimum": 1 },
+        "offline_ttl_seconds": { "type": "integer", "minimum": 1 },
+        "announces_sent": { "type": "integer", "minimum": 0 },
+        "last_announce_at": {
+          "oneOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "last_error": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "mdns": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "publishing",
+        "service_type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "publishing": { "type": "boolean" },
+        "service_type": { "type": "string", "const": "_michi-link._tcp.local." },
+        "instance_name": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "null" }
+          ]
+        },
+        "hostname": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "null" }
+          ]
+        },
+        "last_published_at": {
+          "oneOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "last_error": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "ip", "kind", "selected"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "ip": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["ethernet", "wifi", "lan_other", "tailscale", "container_bridge", "loopback", "link_local", "other"]
+          },
+          "selected": { "type": "boolean" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "advertised_addresses": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

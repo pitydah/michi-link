@@ -1,0 +1,159 @@
+{
+  "schema": "michi.interop.r16_universal_discovery_vectors.v1",
+  "normative_constants": {
+    "whisker_multicast_group": "224.0.0.167",
+    "whisker_multicast_port": 53318,
+    "whisker_announce_interval_seconds": 30,
+    "whisker_offline_timeout_seconds": 90,
+    "whisker_max_bytes": 8192,
+    "mdns_service_type": "_michi-link._tcp.local."
+  },
+  "valid_mdns_txt_records": [
+    {
+      "label": "micro_server_tls_active",
+      "record": {
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "NKN0pxzkWmTO9G3q4UWDq0oXVPjjU5tE80bIE4RIUcM",
+        "public_key": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+        "api_version": "v1",
+        "service": "michi-micro-server",
+        "device_type": "server",
+        "version": "1.0.0-rc.4",
+        "roles": "music_server,library_host,playback_host",
+        "michi_home_id": "SniHfEoJJvxdXLKCu0XBHISJsgL-GJD6DGWT5hkrn3U",
+        "server_boot_id": "9f8e7d6c-5b4a-4321-89ab-cdef01234567",
+        "tls_ready": "true",
+        "tls_port": "9443",
+        "capabilities": "library,playback,queue,streaming,aircat_original_v1"
+      }
+    },
+    {
+      "label": "micro_server_fresh_without_tls",
+      "record": {
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "NKN0pxzkWmTO9G3q4UWDq0oXVPjjU5tE80bIE4RIUcM",
+        "public_key": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+        "api_version": "v1",
+        "service": "michi-micro-server",
+        "device_type": "server",
+        "version": "1.0.0-rc.4",
+        "roles": "music_server,library_host,playback_host",
+        "tls_ready": "false"
+      }
+    }
+  ],
+  "invalid_mdns_txt_records": [
+    {
+      "label": "forbidden_secret_token_key",
+      "reason": "mDNS TXT records must never carry bearer tokens or secrets",
+      "record": {
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "NKN0pxzkWmTO9G3q4UWDq0oXVPjjU5tE80bIE4RIUcM",
+        "public_key": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+        "api_version": "v1",
+        "service": "michi-micro-server",
+        "version": "1.0.0-rc.4",
+        "token": "michi_home_leaked_secret"
+      }
+    },
+    {
+      "label": "forbidden_claim_token_key",
+      "reason": "mDNS TXT records must never carry enrollment claim tokens",
+      "record": {
+        "identity_scheme": "ed25519-blake3-v1",
+        "michi_id": "NKN0pxzkWmTO9G3q4UWDq0oXVPjjU5tE80bIE4RIUcM",
+        "public_key": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+        "api_version": "v1",
+        "service": "michi-micro-server",
+        "version": "1.0.0-rc.4",
+        "claim_token": "secret-claim"
+      }
+    }
+  ],
+  "valid_discovery_diagnostics": {
+    "ready": true,
+    "http_port": 9090,
+    "tls_port": 9443,
+    "tls_ready": true,
+    "deployment_platform": "zimaos",
+    "bridge_isolation_detected": false,
+    "whisker": {
+      "enabled": true,
+      "announcing": true,
+      "multicast_group": "224.0.0.167",
+      "multicast_port": 53318,
+      "announce_interval_seconds": 30,
+      "offline_ttl_seconds": 90,
+      "announces_sent": 4,
+      "last_announce_at": "2026-11-28T13:00:00Z",
+      "last_error": null
+    },
+    "mdns": {
+      "enabled": true,
+      "publishing": true,
+      "service_type": "_michi-link._tcp.local.",
+      "instance_name": "Michi Micro Server (NKN0pxzk)",
+      "hostname": "michi-zima.local.",
+      "last_published_at": "2026-11-28T13:00:00Z",
+      "last_error": null
+    },
+    "interfaces": [
+      {
+        "name": "eth0",
+        "ip": "192.168.1.50",
+        "kind": "ethernet",
+        "selected": true,
+        "reason": "primary_physical_lan"
+      },
+      {
+        "name": "docker0",
+        "ip": "172.17.0.1",
+        "kind": "container_bridge",
+        "selected": false,
+        "reason": "excluded_container_bridge"
+      }
+    ],
+    "advertised_addresses": ["192.168.1.50"],
+    "warnings": []
+  },
+  "valid_server_info_r16_fresh_without_tls": {
+    "service": "michi-micro-server",
+    "name": "Michi Micro Server",
+    "server_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "server_boot_id": "9f8e7d6c-5b4a-4321-89ab-cdef01234567",
+    "version": "1.0.0-rc.4",
+    "deployment_platform": "zimaos",
+    "api_version": "v1",
+    "identity_scheme": "ed25519-blake3-v1",
+    "michi_id": "NKN0pxzkWmTO9G3q4UWDq0oXVPjjU5tE80bIE4RIUcM",
+    "public_key": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+    "michi_home_id": "SniHfEoJJvxdXLKCu0XBHISJsgL-GJD6DGWT5hkrn3U",
+    "device_type": "server",
+    "ready": true,
+    "tls_ready": false,
+    "tls_port": null,
+    "discovery": {
+      "whisker_enabled": true,
+      "mdns_enabled": true,
+      "multicast_group": "224.0.0.167",
+      "multicast_port": 53318,
+      "mdns_service_type": "_michi-link._tcp.local."
+    },
+    "roles": ["music_server", "library_host", "playback_host"],
+    "features": {
+      "library": true,
+      "playback": true,
+      "queue": true,
+      "aircat_original_v1": false,
+      "home_tls_spki_pinned": false,
+      "aircat_manifest_v1": false,
+      "aircat_authorize_v1": false,
+      "aircat_original_download_v1": false
+    },
+    "auth": {
+      "required": true,
+      "strategy": "SERVER_CODE",
+      "token_refresh": true
+    }
+  }
+}

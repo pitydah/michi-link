@@ -58,8 +58,130 @@ pub const OFFLINE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 pub const MAX_ANNOUNCE_BYTES: usize = 8 * 1024;
 /// Maximum allowed timestamp skew in milliseconds.
 pub const TIMESTAMP_WINDOW_MS: i64 = 90_000;
-/// Canonical mDNS service name.
+/// Canonical mDNS service name (without trailing dot).
 pub const MDNS_SERVICE: &str = "_michi-link._tcp.local";
+/// Canonical fully-qualified mDNS service type (with trailing dot for DNS-SD APIs).
+pub const MDNS_SERVICE_FQDN: &str = "_michi-link._tcp.local.";
+
+/// Allowed keys in normative `_michi-link._tcp.local.` DNS-SD TXT records.
+/// Any key outside this allowlist (especially secrets such as tokens, passwords,
+/// claim tokens, or private keys) is rejected fail-closed.
+pub const ALLOWED_MDNS_TXT_KEYS: &[&str] = &[
+    "identity_scheme",
+    "michi_id",
+    "public_key",
+    "api_version",
+    "service",
+    "device_type",
+    "version",
+    "roles",
+    "michi_home_id",
+    "server_boot_id",
+    "tls_ready",
+    "tls_port",
+    "capabilities",
+];
+
+/// Normative mDNS / DNS-SD TXT record payload (`schemas/mdns-txt-record.schema.json`).
+///
+/// Strictly public, non-secret discovery metadata. Clients MUST treat mDNS
+/// observations as provisional until verified via `GET /api/v1/server/info`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct MdnsTxtRecord {
+    pub identity_scheme: String,
+    pub michi_id: String,
+    pub public_key: String,
+    pub api_version: String,
+    pub service: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_type: Option<String>,
+    pub version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roles: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub michi_home_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_boot_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tls_ready: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tls_port: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<String>,
+}
+
+impl MdnsTxtRecord {
+    /// Validates invariants (strict Base64URL lengths, BLAKE3 binding, zero secret keys)
+    /// and emits ordered `(key, value)` TXT property pairs ready for `mdns-sd`.
+    pub fn to_txt_properties(&self) -> Result<Vec<(String, String)>, IdentityError> {
+        if self.identity_scheme != crate::IDENTITY_SCHEME_V1 {
+            return Err(IdentityError::ContractViolation(
+                ContractViolation::InvalidServiceProfile,
+            ));
+        }
+        let derived = IdentityManager::derive_michi_id(&self.public_key)?;
+        if derived.to_base64url() != self.michi_id {
+            return Err(IdentityError::InvalidSignature(
+                "mDNS TXT michi_id does not match BLAKE3(public_key)".to_string(),
+            ));
+        }
+        let mut props = vec![
+            ("identity_scheme".to_string(), self.identity_scheme.clone()),
+            ("michi_id".to_string(), self.michi_id.clone()),
+            ("public_key".to_string(), self.public_key.clone()),
+            ("api_version".to_string(), self.api_version.clone()),
+            ("service".to_string(), self.service.clone()),
+            ("version".to_string(), self.version.clone()),
+        ];
+        if let Some(ref dt) = self.device_type {
+            if !dt.trim().is_empty() {
+                props.push(("device_type".to_string(), dt.clone()));
+            }
+        }
+        if let Some(ref roles) = self.roles {
+            if !roles.trim().is_empty() {
+                props.push(("roles".to_string(), roles.clone()));
+            }
+        }
+        if let Some(ref hid) = self.michi_home_id {
+            if !hid.trim().is_empty() {
+                props.push(("michi_home_id".to_string(), hid.clone()));
+            }
+        }
+        if let Some(ref bid) = self.server_boot_id {
+            if !bid.trim().is_empty() {
+                props.push(("server_boot_id".to_string(), bid.clone()));
+            }
+        }
+        if let Some(tls_ready) = self.tls_ready {
+            props.push(("tls_ready".to_string(), tls_ready.to_string()));
+        }
+        if let Some(tls_port) = self.tls_port {
+            if tls_port > 0 {
+                props.push(("tls_port".to_string(), tls_port.to_string()));
+            }
+        }
+        if let Some(ref caps) = self.capabilities {
+            if !caps.trim().is_empty() {
+                props.push(("capabilities".to_string(), caps.clone()));
+            }
+        }
+        Self::validate_txt_keys(&props)?;
+        Ok(props)
+    }
+
+    /// Ensures every TXT key is in the public allowlist (fail-closed against secret leakage).
+    pub fn validate_txt_keys(props: &[(String, String)]) -> Result<(), IdentityError> {
+        for (k, _) in props {
+            if !ALLOWED_MDNS_TXT_KEYS.contains(&k.as_str()) {
+                return Err(IdentityError::ContractViolation(
+                    ContractViolation::InvalidServiceProfile,
+                ));
+            }
+        }
+        Ok(())
+    }
+}
 /// Per-subscriber queue capacity of the in-process fan-out.
 pub const SUBSCRIBER_QUEUE_CAPACITY: usize = 256;
 
@@ -1079,5 +1201,45 @@ mod tests {
         // Dropped subscriber no longer counts and is removed on next send.
         fan.send(peer);
         assert_eq!(fan.subscriber_count(), 0);
+    }
+
+    #[test]
+    fn test_mdns_txt_record_validates_blake3_and_rejects_secrets() {
+        let dir = tempfile::tempdir().unwrap();
+        let mgr = IdentityManager::load_or_generate(dir.path(), "Micro", "pw").unwrap();
+        let valid = MdnsTxtRecord {
+            identity_scheme: crate::IDENTITY_SCHEME_V1.to_string(),
+            michi_id: mgr.michi_id().to_base64url(),
+            public_key: mgr.public_key_base64url(),
+            api_version: "v1".to_string(),
+            service: Service::MicroServer.as_str().to_string(),
+            device_type: Some("server".to_string()),
+            version: "1.0.0-rc.4".to_string(),
+            roles: Some("music_server,library_host,playback_host".to_string()),
+            michi_home_id: None,
+            server_boot_id: Some("9f8e7d6c-5b4a-4321-89ab-cdef01234567".to_string()),
+            tls_ready: Some(false),
+            tls_port: None,
+            capabilities: Some("library,playback,queue".to_string()),
+        };
+        let props = valid.to_txt_properties().expect("valid mDNS TXT record");
+        assert!(props
+            .iter()
+            .any(|(k, v)| k == "michi_id" && v == &valid.michi_id));
+        assert!(props.iter().any(|(k, v)| k == "tls_ready" && v == "false"));
+
+        // Mismatched BLAKE3 michi_id must fail
+        let mut forged = valid.clone();
+        forged.michi_id = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string();
+        assert!(forged.to_txt_properties().is_err());
+
+        // Forbidden secret keys must fail closed
+        for secret_key in ["token", "password", "claim_token", "private_key", "secret"] {
+            let bad = vec![(secret_key.to_string(), "leaked".to_string())];
+            assert!(
+                MdnsTxtRecord::validate_txt_keys(&bad).is_err(),
+                "must reject secret TXT key {secret_key}"
+            );
+        }
     }
 }

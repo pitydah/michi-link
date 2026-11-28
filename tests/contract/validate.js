@@ -862,6 +862,38 @@ function main() {
     V("playback-state")
   );
 
+  // --- R1.6 Universal Discovery Contract (mDNS TXT, discovery diagnostics, server-info R1.6) ---
+  const r16Vectors = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, "tests", "vectors", "interop", "r16-universal-discovery-vectors.json"),
+      "utf8"
+    )
+  );
+  for (const item of r16Vectors.valid_mdns_txt_records) {
+    check(
+      `positive: mdns-txt-record accepts ${item.label}`,
+      V("mdns-txt-record")(item.record),
+      V("mdns-txt-record")
+    );
+  }
+  for (const item of r16Vectors.invalid_mdns_txt_records) {
+    rejects(`negative: mdns-txt-record rejects ${item.label}`, "mdns-txt-record", item.record);
+  }
+  check(
+    "positive: discovery-diagnostics validates canonical R1.6 diagnostics payload",
+    V("discovery-diagnostics")(r16Vectors.valid_discovery_diagnostics),
+    V("discovery-diagnostics")
+  );
+  check(
+    "positive: server-info accepts R1.6 fresh server without TLS (publicly discoverable)",
+    V("server-info")(r16Vectors.valid_server_info_r16_fresh_without_tls),
+    V("server-info")
+  );
+  rejects("negative: server-info stream rejects R1.6 discovery block", "server-info", {
+    ...serverInfoStreamBase,
+    tls_ready: false,
+  });
+
   const total = passed + failed;
   console.log(`\n${total} checks: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
