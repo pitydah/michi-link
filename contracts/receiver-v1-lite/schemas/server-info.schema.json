@@ -75,6 +75,39 @@
       "minLength": 1,
       "maxLength": 64
     },
+    "device_type": {
+      "type": "string",
+      "enum": ["server", "stream", "mobile", "desktop", "player"],
+      "description": "Optional canonical device class for full servers (R1.6). Forbidden for michi-stream-*."
+    },
+    "ready": {
+      "type": "boolean",
+      "description": "Optional operational readiness flag indicating listener + database are ready (R1.6). Forbidden for michi-stream-*."
+    },
+    "tls_ready": {
+      "type": "boolean",
+      "description": "Optional flag indicating whether the Home/AirCat HTTPS/TLS listener is active (R1.6). False does not block public discovery. Forbidden for michi-stream-*."
+    },
+    "tls_port": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 65535 },
+        { "type": "null" }
+      ],
+      "description": "Optional active HTTPS/TLS port when tls_ready is true (R1.6). Forbidden for michi-stream-*."
+    },
+    "discovery": {
+      "type": "object",
+      "description": "Optional public discovery summary for full servers (R1.6). Contains zero secrets. Forbidden for michi-stream-*.",
+      "additionalProperties": false,
+      "required": ["whisker_enabled", "mdns_enabled", "multicast_group", "multicast_port", "mdns_service_type"],
+      "properties": {
+        "whisker_enabled": { "type": "boolean" },
+        "mdns_enabled": { "type": "boolean" },
+        "multicast_group": { "type": "string", "const": "224.0.0.167" },
+        "multicast_port": { "type": "integer", "const": 53318 },
+        "mdns_service_type": { "type": "string", "const": "_michi-link._tcp.local." }
+      }
+    },
     "api_version": {
       "type": "string",
       "description": "API contract version. Never changes without a deliberate breaking change.",
@@ -286,6 +319,21 @@
         "commit": {
           "not": {}
         },
+        "device_type": {
+          "not": {}
+        },
+        "ready": {
+          "not": {}
+        },
+        "tls_ready": {
+          "not": {}
+        },
+        "tls_port": {
+          "not": {}
+        },
+        "discovery": {
+          "not": {}
+        },
         "roles": {
           "type": "array",
           "description": "Exactly one role: audio_receiver.",
@@ -394,6 +442,21 @@
           "not": {}
         },
         "commit": {
+          "not": {}
+        },
+        "device_type": {
+          "not": {}
+        },
+        "ready": {
+          "not": {}
+        },
+        "tls_ready": {
+          "not": {}
+        },
+        "tls_port": {
+          "not": {}
+        },
+        "discovery": {
           "not": {}
         },
         "roles": {

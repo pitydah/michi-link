@@ -1,10 +1,10 @@
 {
   "version": "1.0.0-alpha.5",
-  "upstream_commit": "7060b6145c2801dd7d8ca9bb9d9b278ce1818333",
+  "upstream_commit": "23f649539e4b8e34480352e9da2b389ee4e0bcf4",
   "files": [
     {
       "path": "UPSTREAM_COMMIT",
-      "sha256": "7d1615a3636fa27ebffe8827dfa85ea9c516f055b26213915e8fab6dafecb0f8"
+      "sha256": "92f94232b9dff71ec2c510a9d916d46a67a534fabaa867a229429240ded0c026"
     },
     {
       "path": "VERSION",
@@ -76,7 +76,7 @@
     },
     {
       "path": "openapi/michi-link-v1.yaml",
-      "sha256": "0f91fd599319efc0323672f9765727639f9d53212ac7e719b9ff1f1034a6d76a"
+      "sha256": "bc534053860c3e2aa33b00888872859a3b2ee856694a89db98ff5ac976f2f311"
     },
     {
       "path": "schemas/aircat-enrollment-qr.schema.json",
@@ -147,6 +147,10 @@
       "sha256": "6e8331703167230d231e1b94621375a52d33ede9342db4663973954556c1e8fd"
     },
     {
+      "path": "schemas/discovery-diagnostics.schema.json",
+      "sha256": "a8a8e1af10f371ef51873e200d9768d061559416b10267a13d21c977bc56a12e"
+    },
+    {
       "path": "schemas/e2e-report.schema.json",
       "sha256": "0381a24364763d8276a84f25ef66683a536d204e85609d1639b4f52855be4433"
     },
@@ -201,6 +205,10 @@
     {
       "path": "schemas/library-stats.schema.json",
       "sha256": "f16e65e9fef36de2eb1c539aee178943615e5cb2f5b82b68f64dac65fca96506"
+    },
+    {
+      "path": "schemas/mdns-txt-record.schema.json",
+      "sha256": "7036efdbe987d62153a9cc48bd99ae91217c66d6b910ee8e3f62a9c233c69cf6"
     },
     {
       "path": "schemas/michi-home.schema.json",
@@ -336,7 +344,7 @@
     },
     {
       "path": "schemas/server-info.schema.json",
-      "sha256": "1d0051dbba68edc4cbe56f6302eb6eceec80af47aa119a2d16ed2d473a18f5cc"
+      "sha256": "a934824c823dde94388cb6709caba1029a1584192e5e3feac35cda7f1102be80"
     },
     {
       "path": "schemas/sync-delta.schema.json",

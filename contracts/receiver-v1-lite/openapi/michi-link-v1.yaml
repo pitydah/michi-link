@@ -4406,6 +4406,54 @@ components:
           type: string
           format: uuid
           description: Unique server UUID. Stable UUID v4 generated once and persisted; mandatory for michi-stream-*
+        server_boot_id:
+          type: string
+          format: uuid
+          description: Ephemeral UUID v4 generated fresh on each server process startup (full servers only)
+        device_type:
+          type: string
+          enum:
+            - server
+            - stream
+            - mobile
+            - desktop
+            - player
+          description: Canonical device class (full servers only)
+        ready:
+          type: boolean
+          description: True when listener and database are ready (full servers only)
+        tls_ready:
+          type: boolean
+          description: True when Home/AirCat HTTPS/TLS listener is active (full servers only)
+        tls_port:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 65535
+          description: Active HTTPS/TLS port when tls_ready is true (full servers only)
+        discovery:
+          type: object
+          additionalProperties: false
+          required:
+            - whisker_enabled
+            - mdns_enabled
+            - multicast_group
+            - multicast_port
+            - mdns_service_type
+          properties:
+            whisker_enabled:
+              type: boolean
+            mdns_enabled:
+              type: boolean
+            multicast_group:
+              type: string
+              example: 224.0.0.167
+            multicast_port:
+              type: integer
+              example: 53318
+            mdns_service_type:
+              type: string
+              example: _michi-link._tcp.local.
         version:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
@@ -4437,9 +4485,9 @@ components:
           uniqueItems: true
           minItems: 1
           example:
-            - home_server
-            - library_server
-            - stream_server
+            - music_server
+            - library_host
+            - playback_host
         features:
           type: object
           description: |

@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://michi.link/schemas/mdns-txt-record.schema.json",
+  "title": "MdnsTxtRecord",
+  "description": "Normative DNS-SD TXT record map for the canonical Michi Link mDNS service (_michi-link._tcp.local.). Values are strictly public discovery metadata (provisional until verified via GET /api/v1/server/info). Secrets, bearer tokens, passwords, claim tokens, and private keys are strictly forbidden.",
+  "type": "object",
+  "required": [
+    "identity_scheme",
+    "michi_id",
+    "public_key",
+    "api_version",
+    "service",
+    "version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "identity_scheme": {
+      "type": "string",
+      "const": "ed25519-blake3-v1",
+      "description": "Cryptographic identity derivation scheme."
+    },
+    "michi_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "description": "Provisional 43-char base64url BLAKE3(public_key) identity; clients MUST verify against GET /api/v1/server/info."
+    },
+    "public_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "description": "43-char base64url Ed25519 public key."
+    },
+    "api_version": {
+      "type": "string",
+      "enum": ["v1", "v1-lite"],
+      "description": "Contract API version."
+    },
+    "service": {
+      "type": "string",
+      "enum": [
+        "michi-music-player",
+        "michi-micro-server",
+        "michi-mobile",
+        "michi-stream-standard",
+        "michi-stream-hifi"
+      ],
+      "description": "Canonical Michi ecosystem component identifier."
+    },
+    "device_type": {
+      "type": "string",
+      "enum": ["server", "stream", "mobile", "desktop", "player"],
+      "description": "Canonical device class."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+      "description": "Application or firmware semver."
+    },
+    "roles": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+(,[a-z0-9_]+)*$",
+      "maxLength": 200,
+      "description": "Comma-separated canonical roles (e.g. music_server,library_host,playback_host)."
+    },
+    "michi_home_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "description": "Optional non-secret Michi Home identifier."
+    },
+    "server_boot_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional ephemeral process boot UUID v4 (full servers only)."
+    },
+    "tls_ready": {
+      "type": "string",
+      "enum": ["true", "false"],
+      "description": "Stringified boolean indicating whether HTTPS/TLS Home listener is currently active."
+    },
+    "tls_port": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,4}$",
+      "description": "Optional active HTTPS/TLS TCP port (decimal string)."
+    },
+    "capabilities": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+(,[a-z0-9_]+)*$",
+      "maxLength": 220,
+      "description": "Compact comma-separated list of active high-level capabilities (e.g. library,playback,queue,streaming,aircat_original_v1)."
+    }
+  }
+}
