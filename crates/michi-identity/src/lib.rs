@@ -57,11 +57,12 @@ pub use capabilities::{
 };
 
 pub use discovery::{
-    ClientPresenceDeviceType, ClientPresenceMode, ClientPresenceProfile, DiscoveryEngine,
-    MdnsTxtRecord, WhiskerClientPresence, WhiskerDiscoveryProbe, ALLOWED_MDNS_TXT_KEYS,
-    CLIENT_PRESENCE_DOMAIN_V1, CLIENT_PRESENCE_TTL_DEFAULT_SECS, CLIENT_PRESENCE_TTL_MAX_SECS,
-    CLIENT_PRESENCE_TTL_MIN_SECS, DISCOVERY_PROBE_COOLDOWN, MAX_CLIENT_PRESENCE_BYTES,
-    MAX_DISCOVERY_PROBE_BYTES, MDNS_SERVICE, MDNS_SERVICE_FQDN,
+    evaluate_client_presence_order, ClientPresenceDeviceType, ClientPresenceMode,
+    ClientPresenceOrderingDecision, ClientPresenceProfile, DiscoveryEngine, MdnsTxtRecord,
+    WhiskerClientPresence, WhiskerDiscoveryProbe, ALLOWED_MDNS_TXT_KEYS, CLIENT_PRESENCE_DOMAIN_V1,
+    CLIENT_PRESENCE_GENERATION_RESET_GRACE_MS, CLIENT_PRESENCE_TTL_DEFAULT_SECS,
+    CLIENT_PRESENCE_TTL_MAX_SECS, CLIENT_PRESENCE_TTL_MIN_SECS, DISCOVERY_PROBE_COOLDOWN,
+    MAX_CLIENT_PRESENCE_BYTES, MAX_DISCOVERY_PROBE_BYTES, MDNS_SERVICE, MDNS_SERVICE_FQDN,
 };
 pub use error::{ContractViolation, IdentityError};
 pub use home::{

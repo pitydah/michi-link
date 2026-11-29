@@ -148,3 +148,22 @@ Instead, clients publish an additive signed **`client_presence`** datagram (`sch
   - **Discovery ≠ Authorization:** A signed `client_presence` proves LAN key possession ONLY; it NEVER grants Home membership, bypasses revocation, or creates an authenticated session.
 - **Foreground-Only Android Lifecycle:** Mobile publishes `client_presence` while in foreground (e.g., on foreground start + every `20–30s` with `ttl_seconds: 60`). When backgrounded, Mobile simply stops emitting and observers expire presence cleanly after `ttl_seconds` (capped at `300s`). No permanent Android foreground service is required.
 - **Golden Vectors:** `tests/vectors/interop/ml006-client-presence-vectors.json`.
+
+### 9.1 Kotlin–Rust Byte-for-Byte Canonicalization Rules (R1.7.2 Lock)
+
+Implementations MUST NOT rely on default library serializer field ordering or escaping:
+1. Prefix: exact 30 ASCII bytes `"michi-link-client-presence-v1\n"` (`0x0A` newline, no `\r`).
+2. Body: UTF-8 compact JSON (no BOM, no whitespace after `:` or `,`, no trailing newline) of all present fields **except `"signature"`**.
+3. Key ordering: ascending ASCII/UTF-8 lexicographical order for the top-level object AND nested `"capabilities"` object (all keys are lowercase ASCII, so UTF-8 and UTF-16 sort order are identical).
+4. Optional absent fields (`michi_home_id`, `host`, `port`): omit completely (never emit `null` or `""`).
+5. Array order: preserve `"roles"` element order verbatim as transmitted.
+6. String escaping (RFC 8259 minimal): escape `"` (`\"`), `\` (`\\`), and control characters `0x00..=0x1F`; emit non-ASCII Unicode characters (accents, emoji, CJK) as raw UTF-8 (NEVER `\uXXXX`-escape non-control Unicode and NEVER escape `/`).
+
+### 9.2 Deterministic Temporal Ordering & Legitimate Restart Policy (R1.7.2 Lock)
+
+Observers MUST enforce monotonic ordering per cryptographic `michi_id` (`evaluate_client_presence_order` in `michi-identity`) so delayed UDP packets NEVER revert `presence_generation`, `roles`, `name`, `observed_source_ip`, or `capabilities`:
+1. **No fresh record** (first seen, prior TTL expired, or observer restarted): accept any valid `presence_generation >= 1`.
+2. **Higher generation (`next_gen > prev_gen`)**: accept when `next_timestamp_ms >= prev_timestamp_ms`; reject if signed clock regressed.
+3. **Same generation (`next_gen == prev_gen`)**: accept ONLY when `next_timestamp_ms > prev_timestamp_ms`. A fresh nonce with an equal or older `timestamp_ms` MUST be rejected as stale.
+4. **Lower generation (`next_gen < prev_gen`)**: reject delayed/reordered packets as stale UNLESS `next_timestamp_ms - prev_timestamp_ms >= 15_000 ms` (`CLIENT_PRESENCE_GENERATION_RESET_GRACE_MS`), which proves the device's Ed25519 private key signed a fresh post-restart / post-storage-wipe presence rather than a reordered datagram.
+5. **Orthogonal Reachability:** `endpoint_advertised` (`host`+`port` present) is strictly distinct from `reachable` (verified HTTP/session reachability). Serverless clients always maintain `endpoint_advertised = false`, `reachable = false`.

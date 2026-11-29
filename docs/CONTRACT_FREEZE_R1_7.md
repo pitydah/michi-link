@@ -49,7 +49,7 @@ Clients MUST negotiate optional capabilities via boolean flags in `GET /api/v1/s
    - `michi-link-revocation-v1`
    - `MICHI-AIRCAT-GRANT-V1`
    - Additive R1.7 domain: `michi-link-endpoint-proof-v1` (used exclusively by `POST /api/v1/identity/prove`).
-   - Additive R1.7.1 domain (`ML-006`): `michi-link-client-presence-v1` (used exclusively by signed Whisker `client_presence` datagrams; zero impact on existing v1 transcripts or `v1-lite`).
+   - Additive R1.7.1/R1.7.2 domain (`ML-006`): `michi-link-client-presence-v1` (used exclusively by signed Whisker `client_presence` datagrams with deterministic per-`michi_id` temporal ordering and Kotlin–Rust UTF-8 canonicalization; zero impact on existing v1 transcripts or `v1-lite`).
 2. **Optional Field Omission**: Optional fields in signed structures (`Announce.michi_home_id`, `Announce.membership_fingerprint`, `MdnsTxtRecord.tls_port`, `MdnsTxtRecord.michi_home_id`) MUST be omitted when absent — NEVER serialized as empty strings `""`.
 3. **Explicit Nullability**:
    - `GET /api/v1/playback/state`: `track_id`, `current_track`, `duration_ms`, `current_index`, `current_item_id`, `previous_volume` are explicitly nullable (`null` when stopped/empty).

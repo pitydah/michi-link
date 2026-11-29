@@ -942,6 +942,16 @@ function main() {
     V("client-presence")
   );
   check(
+    "positive: client-presence accepts ML-006 Unicode + escaped quotes/backslash + optional michi_home_id golden vector",
+    V("client-presence")(ml006Vectors.serverless_mobile_unicode_and_escapes_golden.payload),
+    V("client-presence")
+  );
+  check(
+    "positive: client-presence accepts signed ML-006 endpoint_client golden vector",
+    V("client-presence")(ml006Vectors.endpoint_client_signed_golden.payload),
+    V("client-presence")
+  );
+  check(
     "positive: client-presence accepts valid endpoint_client desktop payload",
     V("client-presence")(ml006Vectors.valid_endpoint_client_example),
     V("client-presence")

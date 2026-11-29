@@ -76,6 +76,76 @@ pub const CLIENT_PRESENCE_TTL_MIN_SECS: u32 = 15;
 pub const CLIENT_PRESENCE_TTL_MAX_SECS: u32 = 300;
 /// Recommended default TTL in seconds for foreground mobile presence.
 pub const CLIENT_PRESENCE_TTL_DEFAULT_SECS: u32 = 60;
+/// Minimum signed-timestamp advance (15 seconds) required to accept a lower
+/// `presence_generation` (e.g., legitimate Android reinstall / storage wipe while
+/// a previous presence entry has not yet expired) without allowing reordered UDP packets
+/// from an older generation to roll back state.
+pub const CLIENT_PRESENCE_GENERATION_RESET_GRACE_MS: i64 = 15_000;
+
+/// Normative temporal ordering decision for ML-006 `WhiskerClientPresence` updates
+/// scoped per cryptographic `michi_id`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientPresenceOrderingDecision {
+    /// Observation advances state (first seen, post-expiry, higher generation,
+    /// newer timestamp in same generation, or legitimate post-restart generation reset).
+    Accept,
+    /// Delayed packet from an older `presence_generation` without sufficient signed
+    /// timestamp advance to prove a legitimate client restart.
+    RejectStaleGeneration,
+    /// Packet in the same (or higher, clock-regressed) generation whose signed
+    /// `timestamp_ms` does not strictly advance past the already-observed observation.
+    RejectStaleTimestamp,
+}
+
+/// Evaluates the deterministic ML-006 temporal ordering policy per `michi_id`.
+///
+/// Rules:
+/// 1. If no prior active observation exists (first seen, expired TTL, or server restart),
+///    any valid `next_generation >= 1` is accepted.
+/// 2. If `next_generation > prev_generation`:
+///    - Accept if `next_timestamp_ms >= prev_timestamp_ms` (tolerates same-ms restart/bump).
+///    - Reject (`RejectStaleTimestamp`) if signed clock regressed below `prev_timestamp_ms`.
+/// 3. If `next_generation == prev_generation`:
+///    - Require strictly newer signed timestamp (`next_timestamp_ms > prev_timestamp_ms`).
+///    - Same or older timestamp is rejected even with a brand-new nonce.
+/// 4. If `next_generation < prev_generation`:
+///    - Reject (`RejectStaleGeneration`) for delayed/reordered packets.
+///    - Accept ONLY as a legitimate client restart / storage-wipe recovery if the client's
+///      private key signed a timestamp at least `CLIENT_PRESENCE_GENERATION_RESET_GRACE_MS`
+///      (15,000 ms) newer than `prev_timestamp_ms`.
+pub fn evaluate_client_presence_order(
+    prev: Option<(u64, i64, bool)>, // (prev_generation, prev_timestamp_ms, is_fresh)
+    next_generation: u64,
+    next_timestamp_ms: i64,
+) -> ClientPresenceOrderingDecision {
+    let Some((prev_gen, prev_ts, is_fresh)) = prev else {
+        return ClientPresenceOrderingDecision::Accept;
+    };
+    if !is_fresh {
+        return ClientPresenceOrderingDecision::Accept;
+    }
+    if next_generation > prev_gen {
+        if next_timestamp_ms >= prev_ts {
+            ClientPresenceOrderingDecision::Accept
+        } else {
+            ClientPresenceOrderingDecision::RejectStaleTimestamp
+        }
+    } else if next_generation == prev_gen {
+        if next_timestamp_ms > prev_ts {
+            ClientPresenceOrderingDecision::Accept
+        } else {
+            ClientPresenceOrderingDecision::RejectStaleTimestamp
+        }
+    } else {
+        // next_generation < prev_gen: guard against delayed UDP packets while permitting
+        // legitimate client restart / storage loss once signed time advances >= 15s.
+        if next_timestamp_ms.saturating_sub(prev_ts) >= CLIENT_PRESENCE_GENERATION_RESET_GRACE_MS {
+            ClientPresenceOrderingDecision::Accept
+        } else {
+            ClientPresenceOrderingDecision::RejectStaleGeneration
+        }
+    }
+}
 
 /// Declares whether a client presence datagram is serverless (no HTTP listener) or exposes an API endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -2047,6 +2117,191 @@ mod tests {
             eprintln!(
                 "ML006_CANONICAL={}",
                 std::str::from_utf8(&canonical).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn test_r172_ml006_extended_canonicalization_unicode_escapes_and_ordering() {
+        use ed25519_dalek::{Signer, SigningKey};
+
+        let seed = [0x44u8; 32];
+        let sk = SigningKey::from_bytes(&seed);
+        let vk = sk.verifying_key();
+        let pk_b64 = encode_base64url(&vk.to_bytes());
+        let michi_id = crate::types::MichiId::from_public_key(&vk).to_base64url();
+
+        // 1. Unicode + escaped quotes/backslashes + mixed true/false booleans + optional michi_home_id
+        let mut caps_unicode = BTreeMap::new();
+        // Insert out-of-order to confirm deterministic lexicographical key sorting in canonical JSON
+        caps_unicode.insert("remote_control".to_string(), true);
+        caps_unicode.insert("aircat_client".to_string(), true);
+        caps_unicode.insert("foreground_only".to_string(), true);
+        caps_unicode.insert("background_server".to_string(), false);
+
+        let mut unicode_presence = WhiskerClientPresence {
+            kind: "client_presence".to_string(),
+            identity_scheme: crate::IDENTITY_SCHEME_V1.to_string(),
+            michi_id: michi_id.clone(),
+            public_key: pk_b64.clone(),
+            signature: String::new(),
+            device_id: "michi-mobile-unicode-02".to_string(),
+            name: "Michi Móvil \"Pro\" \\ 🐱 日本語".to_string(),
+            device_type: ClientPresenceDeviceType::Mobile,
+            service: Service::Mobile,
+            roles: vec![Role::MobilePlayer, Role::RemoteController, Role::SyncClient],
+            api_version: ApiVersion::V1,
+            version: "1.7.2".to_string(),
+            timestamp_ms: 1_785_974_900_000,
+            nonce: "ml006_unicode_nonce_012345678".to_string(),
+            ttl_seconds: 60,
+            presence_generation: 2,
+            presence_mode: ClientPresenceMode::ServerlessClient,
+            capabilities: caps_unicode,
+            michi_home_id: Some(encode_base64url(&[0x55u8; 32])),
+            host: None,
+            port: None,
+        };
+        let unicode_canonical = DiscoveryEngine::canonical_client_presence_bytes(&unicode_presence);
+        unicode_presence.signature = encode_base64url(&sk.sign(&unicode_canonical).to_bytes());
+
+        // 2. Genuine signed endpoint_client golden vector
+        let mut caps_ep = BTreeMap::new();
+        caps_ep.insert("remote_control".to_string(), true);
+        caps_ep.insert("library_browser".to_string(), true);
+        let mut ep_presence = WhiskerClientPresence {
+            kind: "client_presence".to_string(),
+            identity_scheme: crate::IDENTITY_SCHEME_V1.to_string(),
+            michi_id: michi_id.clone(),
+            public_key: pk_b64.clone(),
+            signature: String::new(),
+            device_id: "michi-player-desktop-01".to_string(),
+            name: "Michi Music Player Desktop".to_string(),
+            device_type: ClientPresenceDeviceType::Desktop,
+            service: Service::MusicPlayer,
+            roles: vec![Role::DesktopPlayer, Role::RemoteController],
+            api_version: ApiVersion::V1,
+            version: "1.0.0".to_string(),
+            timestamp_ms: 1_785_974_884_586,
+            nonce: "ml006_desktop_nonce_0123456789".to_string(),
+            ttl_seconds: 90,
+            presence_generation: 2,
+            presence_mode: ClientPresenceMode::EndpointClient,
+            capabilities: caps_ep,
+            michi_home_id: None,
+            host: Some("192.168.1.40".to_string()),
+            port: Some(8400),
+        };
+        let ep_canonical = DiscoveryEngine::canonical_client_presence_bytes(&ep_presence);
+        ep_presence.signature = encode_base64url(&sk.sign(&ep_canonical).to_bytes());
+
+        // Verify both through DiscoveryEngine
+        let verifier = DiscoveryEngine::new(identity("verifier-r172"));
+        assert_eq!(
+            verifier
+                .verify_client_presence_at(&unicode_presence, None, 1_785_974_900_500)
+                .unwrap(),
+            TrustLevel::Verified(michi_id.clone())
+        );
+        let ok_ep_src: SocketAddr = "192.168.1.40:53318".parse().unwrap();
+        assert_eq!(
+            verifier
+                .verify_client_presence_at(&ep_presence, Some(ok_ep_src), 1_785_974_885_000)
+                .unwrap(),
+            TrustLevel::Verified(michi_id.clone())
+        );
+
+        // 3. Verify all deterministic temporal ordering rules (R172-01)
+        let t0: i64 = 1_785_974_884_586;
+        // First observation -> Accept
+        assert_eq!(
+            evaluate_client_presence_order(None, 1, t0),
+            ClientPresenceOrderingDecision::Accept
+        );
+        // Gen 1 -> Gen 2 with newer ts -> Accept
+        assert_eq!(
+            evaluate_client_presence_order(Some((1, t0, true)), 2, t0 + 1_000),
+            ClientPresenceOrderingDecision::Accept
+        );
+        // Gen 2 followed by delayed Gen 1 -> RejectStaleGeneration
+        assert_eq!(
+            evaluate_client_presence_order(Some((2, t0 + 1_000, true)), 1, t0),
+            ClientPresenceOrderingDecision::RejectStaleGeneration
+        );
+        // Gen 2 followed by delayed Gen 1 even with slightly newer ts (< 15s grace) -> RejectStaleGeneration
+        assert_eq!(
+            evaluate_client_presence_order(Some((2, t0 + 1_000, true)), 1, t0 + 5_000),
+            ClientPresenceOrderingDecision::RejectStaleGeneration
+        );
+        // Same gen with newer timestamp -> Accept
+        assert_eq!(
+            evaluate_client_presence_order(Some((2, t0 + 1_000, true)), 2, t0 + 1_500),
+            ClientPresenceOrderingDecision::Accept
+        );
+        // Same gen with older timestamp -> RejectStaleTimestamp
+        assert_eq!(
+            evaluate_client_presence_order(Some((2, t0 + 1_500, true)), 2, t0 + 1_000),
+            ClientPresenceOrderingDecision::RejectStaleTimestamp
+        );
+        // Same gen with identical timestamp (even with new nonce) -> RejectStaleTimestamp
+        assert_eq!(
+            evaluate_client_presence_order(Some((2, t0 + 1_500, true)), 2, t0 + 1_500),
+            ClientPresenceOrderingDecision::RejectStaleTimestamp
+        );
+        // Legitimate client restart / storage wipe (gen 5 -> gen 1 after >= 15s advance) -> Accept
+        assert_eq!(
+            evaluate_client_presence_order(
+                Some((5, t0, true)),
+                1,
+                t0 + CLIENT_PRESENCE_GENERATION_RESET_GRACE_MS
+            ),
+            ClientPresenceOrderingDecision::Accept
+        );
+        // Expired prior record -> Accept any fresh gen >= 1
+        assert_eq!(
+            evaluate_client_presence_order(Some((5, t0, false)), 1, t0 + 1_000),
+            ClientPresenceOrderingDecision::Accept
+        );
+
+        // Cross-check golden vectors file when extended fields are present
+        let vec_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/vectors/interop/ml006-client-presence-vectors.json");
+        let raw = std::fs::read_to_string(&vec_path).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        if v.get("serverless_mobile_unicode_and_escapes_golden")
+            .is_some()
+        {
+            let exp_u: WhiskerClientPresence = serde_json::from_value(
+                v["serverless_mobile_unicode_and_escapes_golden"]["payload"].clone(),
+            )
+            .unwrap();
+            assert_eq!(exp_u, unicode_presence);
+            assert_eq!(
+                v["serverless_mobile_unicode_and_escapes_golden"]["canonical_payload_utf8"]
+                    .as_str()
+                    .unwrap(),
+                std::str::from_utf8(&unicode_canonical).unwrap()
+            );
+            let exp_e: WhiskerClientPresence =
+                serde_json::from_value(v["endpoint_client_signed_golden"]["payload"].clone())
+                    .unwrap();
+            assert_eq!(exp_e, ep_presence);
+            assert_eq!(
+                v["endpoint_client_signed_golden"]["canonical_payload_utf8"]
+                    .as_str()
+                    .unwrap(),
+                std::str::from_utf8(&ep_canonical).unwrap()
+            );
+        } else {
+            eprintln!("UNICODE_SIG={}", unicode_presence.signature);
+            eprintln!(
+                "UNICODE_CANONICAL={}",
+                std::str::from_utf8(&unicode_canonical).unwrap()
+            );
+            eprintln!("EP_SIG={}", ep_presence.signature);
+            eprintln!(
+                "EP_CANONICAL={}",
+                std::str::from_utf8(&ep_canonical).unwrap()
             );
         }
     }

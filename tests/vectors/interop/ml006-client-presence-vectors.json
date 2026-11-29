@@ -1,7 +1,19 @@
 {
   "schema": "michi.interop.ml006_client_presence_vectors.v1",
-  "description": "Deterministic golden vectors for ML-006 (KILLCRITIC R1.7.1): additive signed serverless client presence over Whisker UDP multicast (224.0.0.167:53318, max 2048 bytes). Allows Android michi-mobile to announce cryptographic presence, roles, TTL, and presence generation without inventing a fake HTTP host/port.",
+  "description": "Deterministic golden vectors for ML-006 (KILLCRITIC R1.7.1 / R1.7.2 Contract Lock): additive signed serverless client presence over Whisker UDP multicast (224.0.0.167:53318, max 2048 bytes). Enables byte-for-byte Kotlin-Rust Ed25519 equivalence and deterministic temporal ordering per michi_id.",
   "canonical_signing_formula": "\"michi-link-client-presence-v1\\n\" || compact_sorted_json(all_fields_except_signature)",
+  "canonicalization_rules": {
+    "domain_prefix_ascii": "michi-link-client-presence-v1\n",
+    "encoding": "UTF-8 (no BOM, no trailing newline)",
+    "whitespace": "compact JSON (zero spaces after ':' or ',')",
+    "key_ordering": "lexicographical ascending by ASCII/UTF-8 code point for top-level object and nested capabilities object",
+    "string_escaping": "RFC 8259 minimal escaping: escape '\"' as \\\", '\\' as \\\\, control chars 0x00..0x1F; emit non-ASCII Unicode (accents, emoji, CJK) as raw UTF-8 (NEVER \\uXXXX-escape non-control Unicode, NEVER escape '/')",
+    "absent_optional_fields": "omit completely (NEVER serialize null or empty string for absent michi_home_id, host, or port)",
+    "roles_array_order": "preserve declared array order verbatim (do NOT re-sort roles array)",
+    "booleans_and_numbers": "lowercase true/false; base-10 integer literals with no leading zeros or decimals",
+    "max_datagram_bytes": 2048,
+    "generation_reset_grace_ms": 15000
+  },
   "serverless_mobile_golden": {
     "client_seed_hex": "4444444444444444444444444444444444444444444444444444444444444444",
     "verify_now_ms": 1785974885000,
@@ -35,12 +47,81 @@
       }
     }
   },
+  "serverless_mobile_unicode_and_escapes_golden": {
+    "client_seed_hex": "4444444444444444444444444444444444444444444444444444444444444444",
+    "verify_now_ms": 1785974900500,
+    "canonical_payload_utf8": "michi-link-client-presence-v1\n{\"api_version\":\"v1\",\"capabilities\":{\"aircat_client\":true,\"background_server\":false,\"foreground_only\":true,\"remote_control\":true},\"device_id\":\"michi-mobile-unicode-02\",\"device_type\":\"mobile\",\"identity_scheme\":\"ed25519-blake3-v1\",\"michi_home_id\":\"VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU\",\"michi_id\":\"jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI\",\"name\":\"Michi Móvil \\\"Pro\\\" \\\\ 🐱 日本語\",\"nonce\":\"ml006_unicode_nonce_012345678\",\"presence_generation\":2,\"presence_mode\":\"serverless_client\",\"public_key\":\"11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg\",\"roles\":[\"mobile_player\",\"remote_controller\",\"sync_client\"],\"service\":\"michi-mobile\",\"timestamp_ms\":1785974900000,\"ttl_seconds\":60,\"type\":\"client_presence\",\"version\":\"1.7.2\"}",
+    "payload": {
+      "type": "client_presence",
+      "identity_scheme": "ed25519-blake3-v1",
+      "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+      "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+      "signature": "iXRbgAIiGHQwh6m9B6SmYfIh2citqy0QM7xJ3TR0_LfQSHaVV6gqjkrw5xZyTEMLPul5m0QxgKKW_tH79oneDg",
+      "device_id": "michi-mobile-unicode-02",
+      "name": "Michi Móvil \"Pro\" \\ 🐱 日本語",
+      "device_type": "mobile",
+      "service": "michi-mobile",
+      "roles": [
+        "mobile_player",
+        "remote_controller",
+        "sync_client"
+      ],
+      "api_version": "v1",
+      "version": "1.7.2",
+      "timestamp_ms": 1785974900000,
+      "nonce": "ml006_unicode_nonce_012345678",
+      "ttl_seconds": 60,
+      "presence_generation": 2,
+      "presence_mode": "serverless_client",
+      "michi_home_id": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU",
+      "capabilities": {
+        "aircat_client": true,
+        "background_server": false,
+        "foreground_only": true,
+        "remote_control": true
+      }
+    }
+  },
+  "endpoint_client_signed_golden": {
+    "client_seed_hex": "4444444444444444444444444444444444444444444444444444444444444444",
+    "verify_now_ms": 1785974885000,
+    "expected_udp_source_ip": "192.168.1.40",
+    "canonical_payload_utf8": "michi-link-client-presence-v1\n{\"api_version\":\"v1\",\"capabilities\":{\"library_browser\":true,\"remote_control\":true},\"device_id\":\"michi-player-desktop-01\",\"device_type\":\"desktop\",\"host\":\"192.168.1.40\",\"identity_scheme\":\"ed25519-blake3-v1\",\"michi_id\":\"jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI\",\"name\":\"Michi Music Player Desktop\",\"nonce\":\"ml006_desktop_nonce_0123456789\",\"port\":8400,\"presence_generation\":2,\"presence_mode\":\"endpoint_client\",\"public_key\":\"11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg\",\"roles\":[\"desktop_player\",\"remote_controller\"],\"service\":\"michi-music-player\",\"timestamp_ms\":1785974884586,\"ttl_seconds\":90,\"type\":\"client_presence\",\"version\":\"1.0.0\"}",
+    "payload": {
+      "type": "client_presence",
+      "identity_scheme": "ed25519-blake3-v1",
+      "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
+      "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+      "signature": "S6MKVvqrmnI833zfMU4zxt3UAQKIdyv4P9JGLvZIEdvuhn1viwisJu6mERuCrbqmugtFnSc97vURV8SbOQRqAQ",
+      "device_id": "michi-player-desktop-01",
+      "name": "Michi Music Player Desktop",
+      "device_type": "desktop",
+      "service": "michi-music-player",
+      "roles": [
+        "desktop_player",
+        "remote_controller"
+      ],
+      "api_version": "v1",
+      "version": "1.0.0",
+      "timestamp_ms": 1785974884586,
+      "nonce": "ml006_desktop_nonce_0123456789",
+      "ttl_seconds": 90,
+      "presence_generation": 2,
+      "presence_mode": "endpoint_client",
+      "host": "192.168.1.40",
+      "port": 8400,
+      "capabilities": {
+        "library_browser": true,
+        "remote_control": true
+      }
+    }
+  },
   "valid_endpoint_client_example": {
     "type": "client_presence",
     "identity_scheme": "ed25519-blake3-v1",
     "michi_id": "jCUTmBb2qirL6vfLttK-fcO2LDnlxaa3RAdunE3_tVI",
     "public_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
-    "signature": "GjS-n023H7pYlon-eeZxN-UP9OtW9LmwvYn0pPUtnXeBMAitKvxj9Y2t-cCJta-9J-4-3oLHJxLN2v90jZvaDg",
+    "signature": "S6MKVvqrmnI833zfMU4zxt3UAQKIdyv4P9JGLvZIEdvuhn1viwisJu6mERuCrbqmugtFnSc97vURV8SbOQRqAQ",
     "device_id": "michi-player-desktop-01",
     "name": "Michi Music Player Desktop",
     "device_type": "desktop",
@@ -59,10 +140,20 @@
     "host": "192.168.1.40",
     "port": 8400,
     "capabilities": {
-      "remote_control": true,
-      "library_browser": true
+      "library_browser": true,
+      "remote_control": true
     }
   },
+  "temporal_ordering_cases": [
+    { "label": "first_observation_gen_1", "prev": null, "next_gen": 1, "next_ts": 1785974884586, "expected": "Accept" },
+    { "label": "gen_1_to_gen_2_advances", "prev": { "gen": 1, "ts": 1785974884586, "fresh": true }, "next_gen": 2, "next_ts": 1785974885586, "expected": "Accept" },
+    { "label": "delayed_gen_1_after_gen_2_rejected", "prev": { "gen": 2, "ts": 1785974885586, "fresh": true }, "next_gen": 1, "next_ts": 1785974884586, "expected": "RejectStaleGeneration" },
+    { "label": "same_gen_newer_ts_accepted", "prev": { "gen": 2, "ts": 1785974885586, "fresh": true }, "next_gen": 2, "next_ts": 1785974886086, "expected": "Accept" },
+    { "label": "same_gen_older_ts_rejected", "prev": { "gen": 2, "ts": 1785974886086, "fresh": true }, "next_gen": 2, "next_ts": 1785974885586, "expected": "RejectStaleTimestamp" },
+    { "label": "same_gen_equal_ts_new_nonce_rejected", "prev": { "gen": 2, "ts": 1785974886086, "fresh": true }, "next_gen": 2, "next_ts": 1785974886086, "expected": "RejectStaleTimestamp" },
+    { "label": "legitimate_client_restart_after_15s_grace_accepted", "prev": { "gen": 5, "ts": 1785974884586, "fresh": true }, "next_gen": 1, "next_ts": 1785974899586, "expected": "Accept" },
+    { "label": "post_ttl_expiry_gen_1_accepted", "prev": { "gen": 5, "ts": 1785974884586, "fresh": false }, "next_gen": 1, "next_ts": 1785974885586, "expected": "Accept" }
+  ],
   "invalid_client_presence_payloads": [
     {
       "label": "serverless_client_with_fake_port_rejected",
